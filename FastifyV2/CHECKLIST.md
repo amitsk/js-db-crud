@@ -4,10 +4,10 @@ Use this checklist to get your FastifyV2 API up and running!
 
 ## Pre-requisites ✅
 
-- [ ] Node.js 18+ installed (`node --version`)
+- [ ] Node.js 24.x installed (`node --version`, see `mise.toml`)
 - [ ] PostgreSQL 14+ installed (`psql --version`)
 - [ ] PostgreSQL server running
-- [ ] npm or yarn installed
+- [ ] npm or pnpm installed
 
 ## Setup Steps 🚀
 
@@ -37,6 +37,10 @@ CREATE DATABASE fastifyv2;
 - [ ] Database accessible
 
 ### 3. Environment Configuration
+
+```bash
+cp -n .env.example .env.local
+```
 
 - [ ] Review `.env.local` file
 - [ ] Update `DATABASE_URL` if needed (username, password, database name)
@@ -83,12 +87,12 @@ Expected tables:
 ### 6. Start Development Server
 
 ```bash
-npm run dev
+npm run dev            # Simple version (default)
+# npm run dev:complex  # Complex version
 ```
 
 - [ ] Server starts without errors
-- [ ] Log shows: "FastifyV2 Server Running"
-- [ ] Listening on `http://0.0.0.0:3000`
+- [ ] Log shows server listening on `http://0.0.0.0:3000` (Simple: `🚀 Server running at http://0.0.0.0:3000`; Complex: `FastifyV2 Server Running`)
 
 ### 7. Test API
 
@@ -154,15 +158,28 @@ npm run db:studio
 - [ ] Can view all tables
 - [ ] Can edit data
 
-### TypeScript Compilation
+### Code Quality & Tests
+
+```bash
+npm run typecheck
+npm run lint
+npm run format:check
+npm test
+```
+
+- [ ] `typecheck` passes with 0 errors
+- [ ] `lint` passes with 0 warnings/errors
+- [ ] `format:check` passes
+- [ ] `npm test` passes
+
+### TypeScript Build (tsup)
 
 ```bash
 npm run build
 ```
 
-- [ ] Compiles successfully
-- [ ] `dist/` folder created
-- [ ] No TypeScript errors
+- [ ] Bundles cleanly to `dist/` (`server.simple.js` and `server.js`)
+- [ ] No build errors
 
 ### Production Start
 
@@ -209,13 +226,13 @@ After successful setup:
 2. **Explore Code**
    - [ ] Review [src/modules/user/](src/modules/user/) for module structure
    - [ ] Check [src/db/schema/](src/db/schema/) for table definitions
-   - [ ] Study [src/modules/order/order.service.ts](src/modules/order/order.service.ts:31) for transaction example
+   - [ ] Study [src/modules/order/order.routes.simple.ts](src/modules/order/order.routes.simple.ts) and [src/modules/order/order.service.ts](src/modules/order/order.service.ts) for transaction examples
 
 3. **Customize**
    - [ ] Add your own modules
-   - [ ] Implement JWT authentication (see [src/shared/plugins/auth.plugin.ts](src/shared/plugins/auth.plugin.ts:1))
+   - [ ] Implement JWT authentication (see [src/shared/plugins/auth.plugin.ts](src/shared/plugins/auth.plugin.ts))
    - [ ] Add password hashing (bcrypt/argon2)
-   - [ ] Add tests
+   - [ ] Expand unit and integration tests
 
 4. **Deploy**
    - [ ] Set up Docker

@@ -1,14 +1,10 @@
 import createError from "http-errors";
-import { UserRepository } from "./user.repository";
-import { CreateUserInput, UpdateUserInput } from "./user.schema";
-import { Database } from "../../db/index";
+import { hashPassword } from "../../shared/utils/password";
+import type { UserRepository } from "./user.repository";
+import type { CreateUserInput, UpdateUserInput } from "./user.schema";
 
 export class UserService {
-  private repository: UserRepository;
-
-  constructor(db: Database) {
-    this.repository = new UserRepository(db);
-  }
+  constructor(private repository: UserRepository) {}
 
   async listUsers(limit: number, offset: number) {
     return await this.repository.findAll(limit, offset);
@@ -19,32 +15,24 @@ export class UserService {
     if (!user) {
       throw createError(404, "User not found");
     }
-    // Remove password hash from response
-    const { passwordHash: _passwordHash, ...userWithoutPassword } = user;
-    return userWithoutPassword;
+    return user;
   }
 
   async createUser(input: CreateUserInput) {
     // Check if email already exists
     const existingUser = await this.repository.findByEmail(input.email);
     if (existingUser) {
-      throw createError(400, "Email already exists");
+      throw createError(409, "Email already exists");
     }
 
-    // In production, hash the password properly (e.g., using bcrypt)
-    // For this example, we'll just use a simple hash indicator
-    const passwordHash = `hashed_${input.password}`;
+    const passwordHash = await hashPassword(input.password);
 
-    const newUser = await this.repository.create({
+    return await this.repository.create({
       email: input.email,
       passwordHash,
       name: input.name,
       role: input.role || "customer",
     });
-
-    // Remove password hash from response
-    const { passwordHash: _passwordHash, ...userWithoutPassword } = newUser;
-    return userWithoutPassword;
   }
 
   async updateUser(id: number, input: UpdateUserInput) {
@@ -57,7 +45,7 @@ export class UserService {
     if (input.email && input.email !== existingUser.email) {
       const emailExists = await this.repository.findByEmail(input.email);
       if (emailExists) {
-        throw createError(400, "Email already exists");
+        throw createError(409, "Email already exists");
       }
     }
 
@@ -66,9 +54,7 @@ export class UserService {
       throw createError(404, "User not found");
     }
 
-    // Remove password hash from response
-    const { passwordHash: _passwordHash, ...userWithoutPassword } = updatedUser;
-    return userWithoutPassword;
+    return updatedUser;
   }
 
   async deleteUser(id: number) {

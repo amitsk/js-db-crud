@@ -7,12 +7,12 @@ I've created TWO versions of the FastifyV2 API with different architectural appr
 ### 🏗️ Complex Version (Original)
 
 **Files**: Controller + Service + Repository per module
-**Total LOC**: ~2000+ lines across 35 files
+**Total LOC**: ~1,460 lines across 31 source files
 
-### ⚡ Simple Version (New)
+### ⚡ Simple Version (Default)
 
-**Files**: Just Routes per module
-**Total LOC**: ~500 lines across 10 files
+**Files**: Just Routes + Schema per module
+**Total LOC**: ~850 lines across 16 source files
 
 ---
 
@@ -22,27 +22,27 @@ I've created TWO versions of the FastifyV2 API with different architectural appr
 
 ```
 modules/user/
-├── user.routes.ts          (150 lines - just route definitions)
-├── user.controller.ts      (80 lines - HTTP handling)
-├── user.service.ts         (100 lines - business logic)
-├── user.repository.ts      (60 lines - DB queries)
-├── user.schema.ts          (40 lines - validation)
-└── index.ts                (5 lines - exports)
+├── user.routes.ts          (~133 lines - route definitions & schemas)
+├── user.controller.ts      (~43 lines - HTTP handling)
+├── user.service.ts         (~81 lines - business logic)
+├── user.repository.ts      (~40 lines - DB queries)
+├── user.schema.ts          (~33 lines - validation)
+└── index.ts                (~5 lines - exports)
 ```
 
-**Total**: 435 lines across 6 files
+**Total**: ~335 lines across 6 files
 
 ### Simple Version Structure
 
 ```
 modules/user/
-├── user.routes.simple.ts   (110 lines - everything in one file)
-└── user.schema.ts          (40 lines - validation, reused)
+├── user.routes.simple.ts   (~139 lines - everything in one file)
+└── user.schema.ts          (~33 lines - validation, reused)
 ```
 
-**Total**: 150 lines across 2 files
+**Total**: ~172 lines across 2 files
 
-**Reduction**: 65% fewer lines, 67% fewer files
+**Reduction**: ~49% fewer lines, 67% fewer files
 
 ---
 
@@ -148,18 +148,18 @@ async findById(id: number) {
 **user.routes.simple.ts**
 
 ```typescript
-fastify.get(
+fastify.get<{ Params: UserIdParams }>(
   "/:id",
   {
     schema: { params: userIdParamSchema },
   },
   async (request) => {
-    const { id } = request.params as any;
+    const { id } = request.params;
 
     const [user] = await fastify.db.select().from(users).where(eq(users.id, id)).limit(1);
     if (!user) throw createError(404, "User not found");
 
-    const { passwordHash, ...userWithoutPassword } = user;
+    const { passwordHash: _passwordHash, ...userWithoutPassword } = user;
     return userWithoutPassword;
   },
 );
@@ -235,14 +235,14 @@ Refactor when you encounter:
 
 ## File Counts
 
-| Item               | Complex  | Simple   | Reduction |
-| ------------------ | -------- | -------- | --------- |
-| **User Module**    | 6 files  | 2 files  | 67%       |
-| **Product Module** | 6 files  | 2 files  | 67%       |
-| **Order Module**   | 6 files  | 2 files  | 67%       |
-| **Infrastructure** | 8 files  | 3 files  | 62%       |
-| **Total Files**    | 35 files | 13 files | 63%       |
-| **Total Lines**    | ~2000    | ~650     | 67%       |
+| Item                   | Complex  | Simple   | Reduction |
+| ---------------------- | -------- | -------- | --------- |
+| **User Module**        | 6 files  | 2 files  | 67%       |
+| **Product Module**     | 6 files  | 2 files  | 67%       |
+| **Order Module**       | 6 files  | 2 files  | 67%       |
+| **Core / Infra / DB**  | 13 files | 10 files | 23%       |
+| **Total Source Files** | 31 files | 16 files | ~48%      |
+| **Total Source Lines** | ~1,460   | ~850     | ~42%      |
 
 ---
 
@@ -259,20 +259,22 @@ Both versions have **identical performance** because:
 
 ## Switching Between Versions
 
-### Use Simple Version (Recommended)
+Both versions are already wired up in `package.json`:
+
+### Use Simple Version (Default, Recommended)
 
 ```bash
-# In package.json, change:
-"dev": "tsx watch src/server.simple.ts"
-"start": "node dist/server.simple.js"
+npm run dev           # tsx watch src/server.simple.ts
+npm run build         # bundles both entry points to dist/
+npm run start         # node dist/server.simple.js
 ```
 
 ### Use Complex Version
 
 ```bash
-# In package.json, change:
-"dev": "tsx watch src/server.ts"
-"start": "node dist/server.js"
+npm run dev:complex   # tsx watch src/server.ts
+npm run build         # bundles both entry points to dist/
+npm run start:complex # node dist/server.js
 ```
 
 Both versions:
@@ -303,8 +305,8 @@ You can always refactor later when complexity demands it. Don't prematurely opti
 
 | Aspect            | Complex | Simple | Winner     |
 | ----------------- | ------- | ------ | ---------- |
-| Lines of Code     | 2000+   | 650    | ⚡ Simple  |
-| Files             | 35      | 13     | ⚡ Simple  |
+| Lines of Code     | ~1,460  | ~850   | ⚡ Simple  |
+| Source Files      | 31      | 16     | ⚡ Simple  |
 | Understandability | Medium  | High   | ⚡ Simple  |
 | Testability       | High    | Medium | 🏗️ Complex |
 | Reusability       | High    | Low    | 🏗️ Complex |

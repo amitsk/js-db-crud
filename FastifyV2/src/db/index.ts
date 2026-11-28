@@ -3,7 +3,7 @@ import { Pool } from "pg";
 import { config } from "../config/index";
 import * as schema from "./schema/index";
 
-const pool = new Pool({
+export const pool = new Pool({
   connectionString: config.DATABASE_URL,
   max: 20,
   idleTimeoutMillis: 30000,
@@ -13,3 +13,5 @@ const pool = new Pool({
 export const db = drizzle(pool, { schema });
 
 export type Database = typeof db;
+export type DatabaseTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+export type DatabaseExecutor = Database | DatabaseTransaction;

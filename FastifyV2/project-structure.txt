@@ -1,55 +1,83 @@
 .
-|____.env.local
-|____package.json
-|____tsconfig.json
-|____.gitignore
-|____.env.example
-|____drizzle.config.ts
-|____project-structure.txt
-|____README.md
-|____src
-| |____app.ts
-| |____types
-| | |____index.d.ts
-| |____plugins
-| | |____drizzle.plugin.ts
-| |____db
-| | |____index.ts
-| | |____schema
-| | | |____index.ts
-| | | |____order.schema.ts
-| | | |____product.schema.ts
-| | | |____user.schema.ts
-| | | |____orderItem.schema.ts
-| | |____migrations
-| | | |____.gitkeep
-| |____config
-| | |____index.ts
-| |____modules
-| | |____order
-| | | |____index.ts
-| | | |____order.schema.ts
-| | | |____order.repository.ts
-| | | |____order.routes.ts
-| | | |____order.service.ts
-| | | |____order.controller.ts
-| | |____user
-| | | |____index.ts
-| | | |____user.schema.ts
-| | | |____user.service.ts
-| | | |____user.routes.ts
-| | | |____user.controller.ts
-| | | |____user.repository.ts
-| | |____product
-| | | |____index.ts
-| | | |____product.schema.ts
-| | | |____product.service.ts
-| | | |____product.repository.ts
-| | | |____product.controller.ts
-| | | |____product.routes.ts
-| |____shared
-| | |____plugins
-| | | |____auth.plugin.ts
-| | |____decorators
-| | | |____tx.decorator.ts
-| |____server.ts
+├── .env.example
+├── .gitignore
+├── .oxfmtrc.json
+├── .oxlintrc.json
+├── ARCHITECTURE_COMPARISON.md
+├── CHECKLIST.md
+├── PROJECT_SUMMARY.md
+├── QUICKSTART.md
+├── README.md
+├── README_COMPLEX.md
+├── README_SIMPLE.md
+├── WHICH_VERSION.md
+├── drizzle.config.ts
+├── mise.toml
+├── package-lock.json
+├── package.json
+├── pnpm-lock.yaml
+├── pnpm-workspace.yaml
+├── project-structure.txt
+├── tsconfig.json
+├── vitest.config.ts
+└── src
+    ├── app.simple.test.ts
+    ├── app.simple.ts
+    ├── app.test.ts
+    ├── app.ts
+    ├── server.simple.ts
+    ├── server.ts
+    ├── config
+    │   └── index.ts
+    ├── db
+    │   ├── index.ts
+    │   ├── migrations
+    │   │   └── .gitkeep
+    │   └── schema
+    │       ├── index.ts
+    │       ├── order.schema.ts
+    │       ├── orderItem.schema.ts
+    │       ├── product.schema.ts
+    │       └── user.schema.ts
+    ├── modules
+    │   ├── order
+    │   │   ├── index.ts
+    │   │   ├── order.controller.ts
+    │   │   ├── order.repository.ts
+    │   │   ├── order.routes.simple.ts
+    │   │   ├── order.routes.ts
+    │   │   ├── order.schema.test.ts
+    │   │   ├── order.schema.ts
+    │   │   ├── order.service.test.ts
+    │   │   └── order.service.ts
+    │   ├── product
+    │   │   ├── index.ts
+    │   │   ├── product.controller.ts
+    │   │   ├── product.repository.ts
+    │   │   ├── product.routes.simple.ts
+    │   │   ├── product.routes.ts
+    │   │   ├── product.schema.test.ts
+    │   │   ├── product.schema.ts
+    │   │   └── product.service.ts
+    │   └── user
+    │       ├── index.ts
+    │       ├── user.controller.ts
+    │       ├── user.repository.ts
+    │       ├── user.routes.simple.ts
+    │       ├── user.routes.ts
+    │       ├── user.schema.test.ts
+    │       ├── user.schema.ts
+    │       ├── user.service.test.ts
+    │       └── user.service.ts
+    ├── plugins
+    │   └── drizzle.plugin.ts
+    ├── shared
+    │   ├── error-handler.ts
+    │   ├── plugins
+    │   │   └── auth.plugin.ts
+    │   └── utils
+    │       ├── money.ts
+    │       ├── password.ts
+    │       └── utils.test.ts
+    └── types
+        └── index.d.ts

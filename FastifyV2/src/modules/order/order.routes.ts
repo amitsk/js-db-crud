@@ -1,107 +1,82 @@
-import { FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { OrderController } from "./order.controller";
+import { OrderRepository } from "./order.repository";
 import { OrderService } from "./order.service";
 import {
   createOrderSchema,
   updateOrderSchema,
   orderIdParamSchema,
   listOrdersQuerySchema,
+  orderListResponseSchema,
+  orderDetailResponseSchema,
+  orderMessageResponseSchema,
 } from "./order.schema";
 
 export async function orderRoutes(fastify: FastifyInstance) {
-  const orderService = new OrderService(fastify.db);
+  const app = fastify.withTypeProvider<ZodTypeProvider>();
+  const orderRepository = new OrderRepository(fastify.db);
+  const orderService = new OrderService(orderRepository);
   const orderController = new OrderController(orderService);
 
   // GET /api/orders - List all orders with pagination and filters
-  fastify.get(
+  app.get(
     "/",
     {
       schema: {
         querystring: listOrdersQuerySchema,
-        response: {
-          200: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                order: {
-                  type: "object",
-                  properties: {
-                    id: { type: "number" },
-                    userId: { type: "number" },
-                    totalAmount: { type: "string" },
-                    status: { type: "string" },
-                    createdAt: { type: "string" },
-                    updatedAt: { type: "string" },
-                  },
-                },
-                user: {
-                  type: "object",
-                  properties: {
-                    id: { type: "number" },
-                    email: { type: "string" },
-                    name: { type: "string" },
-                  },
-                },
-              },
-            },
-          },
-        },
+        response: { 200: orderListResponseSchema },
       },
     },
-    orderController.listOrders.bind(orderController),
+    (request, reply) => orderController.listOrders(request, reply),
   );
 
   // GET /api/orders/:id - Get order by ID with items
-  fastify.get(
+  app.get(
     "/:id",
     {
       schema: {
         params: orderIdParamSchema,
+        response: { 200: orderDetailResponseSchema },
       },
     },
-    orderController.getOrder.bind(orderController),
+    (request, reply) => orderController.getOrder(request, reply),
   );
 
   // POST /api/orders - Create new order with items (transaction)
-  fastify.post(
+  app.post(
     "/",
     {
       schema: {
         body: createOrderSchema,
+        response: { 201: orderDetailResponseSchema },
       },
     },
-    orderController.createOrder.bind(orderController),
+    (request, reply) => orderController.createOrder(request, reply),
   );
 
   // PUT /api/orders/:id - Update order status
-  fastify.put(
+  app.put(
     "/:id",
     {
       schema: {
         params: orderIdParamSchema,
         body: updateOrderSchema,
+        response: { 200: orderDetailResponseSchema },
       },
     },
-    orderController.updateOrder.bind(orderController),
+    (request, reply) => orderController.updateOrder(request, reply),
   );
 
   // DELETE /api/orders/:id - Delete order (cascade deletes items)
-  fastify.delete(
+  app.delete(
     "/:id",
     {
       schema: {
         params: orderIdParamSchema,
-        response: {
-          200: {
-            type: "object",
-            properties: {
-              message: { type: "string" },
-            },
-          },
-        },
+        response: { 200: orderMessageResponseSchema },
       },
     },
-    orderController.deleteOrder.bind(orderController),
+    (request, reply) => orderController.deleteOrder(request, reply),
   );
 }

@@ -5,18 +5,19 @@
 **FastifyV2** is a production-ready, fully-typed REST API built with modern technologies:
 
 - **Fastify 5.x** - High-performance web framework
-- **Drizzle ORM 0.33+** - Type-safe ORM with PostgreSQL
-- **TypeScript 5.x** - Full type safety
-- **Zod 3.x** - Runtime validation
-- **Repository Pattern** - Clean architecture
+- **Drizzle ORM 0.45+** - Type-safe ORM with PostgreSQL
+- **TypeScript 7.x** - Full type safety
+- **Zod 4.x** - Runtime validation
+- **Dual Architecture** - Simple route handlers (default) + Complex Repository Pattern
 
 ## 📊 Project Statistics
 
-- **Total Files**: 41
-- **TypeScript Files**: 35
+- **TypeScript Files**: 46 total (38 source files + 8 test files)
+  - Simple architecture: 19 source files (~1,140 LOC)
+  - Complex architecture: 33 source files (~1,555 LOC)
 - **Modules**: 3 (User, Product, Order)
 - **Database Tables**: 4 (users, products, orders, order_items)
-- **API Endpoints**: 15
+- **API Endpoints**: 16 (1 health check + 15 CRUD endpoints)
 - **Plugins**: 2 (Drizzle, Auth stub)
 
 ## 🗂️ Complete File Structure
@@ -27,18 +28,30 @@ FastifyV2/
 │   ├── package.json              # Dependencies and scripts
 │   ├── tsconfig.json             # TypeScript configuration (strict mode)
 │   ├── drizzle.config.ts         # Drizzle Kit configuration
+│   ├── vitest.config.ts          # Vitest test runner configuration
+│   ├── .oxlintrc.json            # Oxlint type-aware linter configuration
+│   ├── .oxfmtrc.json             # Oxfmt formatter configuration
+│   ├── mise.toml                 # Node 24 runtime pin
 │   ├── .env.example              # Environment template
 │   ├── .env.local                # Environment variables (gitignored)
 │   └── .gitignore                # Git ignore rules
 │
 ├── 📚 Documentation
-│   ├── README.md                 # Complete API documentation
+│   ├── README.md                 # Main overview & API documentation
+│   ├── README_SIMPLE.md          # Simple architecture guide
+│   ├── README_COMPLEX.md         # Complex architecture guide
+│   ├── WHICH_VERSION.md          # Architecture decision guide
+│   ├── ARCHITECTURE_COMPARISON.md # Side-by-side architecture comparison
 │   ├── QUICKSTART.md             # 5-minute quick start guide
+│   ├── CHECKLIST.md              # Setup & verification checklist
 │   └── PROJECT_SUMMARY.md        # This file
 │
 └── 📁 src/
-    ├── server.ts                 # Main server entry point
-    ├── app.ts                    # Plugin and route registration
+    ├── server.simple.ts          # Simple server entry point (default)
+    ├── app.simple.ts             # Simple route registration
+    ├── app.simple.test.ts        # Simple app health-check test
+    ├── server.ts                 # Complex server entry point
+    ├── app.ts                    # Complex plugin & route registration
     │
     ├── ⚙️ config/
     │   └── index.ts              # Environment validation with Zod
@@ -58,26 +71,33 @@ FastifyV2/
     │   └── drizzle.plugin.ts     # Fastify plugin to decorate 'db' & 'tx'
     │
     ├── 🔗 shared/
-    │   ├── decorators/
-    │   │   └── tx.decorator.ts   # Transaction helper decorator
-    │   └── plugins/
-    │       └── auth.plugin.ts    # JWT auth plugin (stub)
+    │   ├── error-handler.ts      # Global validation, PG & HTTP error handler
+    │   ├── plugins/
+    │   │   └── auth.plugin.ts    # JWT auth plugin (stub)
+    │   └── utils/
+    │       ├── money.ts          # Exact integer-cent currency helpers
+    │       ├── password.ts       # Node crypto.scrypt password hashing
+    │       └── utils.test.ts     # Utility unit tests
     │
     ├── 📘 types/
     │   └── index.d.ts            # Fastify type augmentation (db, tx)
     │
     └── 📦 modules/
         ├── user/
-        │   ├── index.ts              # Barrel export
-        │   ├── user.schema.ts        # Zod validation schemas
-        │   ├── user.repository.ts    # Database operations
-        │   ├── user.service.ts       # Business logic
-        │   ├── user.controller.ts    # HTTP handlers
-        │   └── user.routes.ts        # Route definitions
+        │   ├── index.ts                # Barrel export
+        │   ├── user.schema.ts          # Zod validation schemas
+        │   ├── user.schema.test.ts     # Schema unit tests
+        │   ├── user.routes.simple.ts   # Simple route handlers
+        │   ├── user.repository.ts      # Database operations
+        │   ├── user.service.ts         # Business logic
+        │   ├── user.controller.ts      # HTTP handlers
+        │   └── user.routes.ts          # Complex route definitions
         │
         ├── product/
         │   ├── index.ts
         │   ├── product.schema.ts
+        │   ├── product.schema.test.ts
+        │   ├── product.routes.simple.ts
         │   ├── product.repository.ts
         │   ├── product.service.ts
         │   ├── product.controller.ts
@@ -86,8 +106,10 @@ FastifyV2/
         └── order/
             ├── index.ts
             ├── order.schema.ts
+            ├── order.schema.test.ts
+            ├── order.routes.simple.ts  # Includes transaction logic
             ├── order.repository.ts
-            ├── order.service.ts       # Includes transaction logic
+            ├── order.service.ts        # Includes transaction logic
             ├── order.controller.ts
             └── order.routes.ts
 ```
@@ -202,15 +224,23 @@ Request → Routes → Controller → Service → Repository → Database
 
 ## 🔧 NPM Scripts
 
-```json
+```jsonc
 {
-  "dev": "tsx watch src/server.ts", // Hot reload dev server
-  "start": "node dist/server.js", // Production server
-  "build": "tsc", // Compile TypeScript
+  "dev": "tsx watch src/server.simple.ts", // Hot reload Simple dev server (default)
+  "dev:complex": "tsx watch src/server.ts", // Hot reload Complex dev server
+  "start": "node dist/server.simple.js", // Production Simple server
+  "start:complex": "node dist/server.js", // Production Complex server
+  "build": "tsup src/server.simple.ts src/server.ts --format esm --target node24 --out-dir dist",
+  "typecheck": "tsc --noEmit", // Type check without emitting
+  "test": "vitest run", // Run Vitest suite once
+  "test:watch": "vitest", // Run Vitest in watch mode
+  "lint": "oxlint .", // Type-aware lint (configured in .oxlintrc.json)
+  "format": "oxfmt . --write", // Format files with oxfmt
+  "format:check": "oxfmt . --check", // Verify formatting
   "db:generate": "drizzle-kit generate", // Generate migrations
   "db:migrate": "drizzle-kit migrate", // Apply migrations
   "db:push": "drizzle-kit push", // Push schema (dev)
-  "db:studio": "drizzle-kit studio" // Open database GUI
+  "db:studio": "drizzle-kit studio", // Open database GUI
 }
 ```
 
@@ -261,17 +291,17 @@ Transaction Steps:
 
 ## 📦 Dependencies
 
-**Production** (10 packages)
+**Production** (11 packages)
 
-- fastify, drizzle-orm, pg, zod
-- @fastify/type-provider-zod, fastify-plugin, http-errors
-- @fastify/cors, @fastify/helmet, @fastify/compress
-- dotenv
+- `fastify`, `drizzle-orm`, `pg`, `zod`
+- `fastify-type-provider-zod`, `fastify-plugin`, `http-errors`
+- `@fastify/cors`, `@fastify/helmet`, `@fastify/compress`
+- `dotenv`
 
-**Development** (5 packages)
+**Development** (12 packages)
 
-- typescript, tsx, drizzle-kit
-- @types/node, @types/pg, @types/http-errors
+- `typescript`, `tsup`, `tsx`, `vitest`, `oxlint`, `oxlint-tsgolint`, `oxfmt`, `drizzle-kit`, `pino-pretty`
+- `@types/node`, `@types/pg`, `@types/http-errors`
 
 ## 🚀 Quick Start Commands
 
@@ -359,4 +389,4 @@ This project demonstrates:
 
 ---
 
-**Project created following November 2025 best practices for Fastify + Drizzle ORM.**
+**Updated for Fastify 5.x, Drizzle ORM 0.45+, Zod 4.x, TypeScript 7.x, Vitest 5.x, and Oxlint/Oxfmt.**

@@ -1,9 +1,11 @@
-import Fastify, { type FastifyError } from "fastify";
+import Fastify from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import compress from "@fastify/compress";
-import { config } from "./config/index";
+import { config, resolveCorsOrigin } from "./config/index";
+import { pool } from "./db/index";
 import { registerPlugins, registerRoutes } from "./app";
+import { createErrorHandler } from "./shared/error-handler";
 
 // Create Fastify instance
 const fastify = Fastify({
@@ -22,12 +24,17 @@ const fastify = Fastify({
   },
 });
 
+// Drain PostgreSQL connection pool cleanly on server close
+fastify.addHook("onClose", async () => {
+  await pool.end();
+});
+
 // Register global plugins
 async function setupServer() {
   try {
     // CORS
     await fastify.register(cors, {
-      origin: config.NODE_ENV === "production" ? false : true, // Configure properly for production
+      origin: resolveCorsOrigin(),
       credentials: true,
     });
 
@@ -42,39 +49,14 @@ async function setupServer() {
       encodings: ["gzip", "deflate"],
     });
 
+    // Global error handler
+    fastify.setErrorHandler(createErrorHandler(config.NODE_ENV));
+
     // Register custom plugins (Drizzle, etc.)
     await registerPlugins(fastify);
 
     // Register all routes
     await registerRoutes(fastify);
-
-    // Global error handler
-    fastify.setErrorHandler((error: FastifyError, _request, reply) => {
-      fastify.log.error(error);
-
-      // Handle http-errors
-      if (error.statusCode) {
-        return reply.status(error.statusCode).send({
-          error: error.message,
-          statusCode: error.statusCode,
-        });
-      }
-
-      // Handle validation errors
-      if (error.validation) {
-        return reply.status(400).send({
-          error: "Validation error",
-          details: error.validation,
-          statusCode: 400,
-        });
-      }
-
-      // Default error response
-      return reply.status(500).send({
-        error: config.NODE_ENV === "production" ? "Internal Server Error" : error.message,
-        statusCode: 500,
-      });
-    });
 
     // Start server
     await fastify.listen({
@@ -97,13 +79,22 @@ async function setupServer() {
 }
 
 // Handle shutdown gracefully
+let isShuttingDown = false;
 const signals = ["SIGINT", "SIGTERM"];
 signals.forEach((signal) => {
   process.on(signal, () => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+
     void (async () => {
-      console.log(`\n${signal} received, closing server gracefully...`);
-      await fastify.close();
-      process.exit(0);
+      try {
+        console.log(`\n${signal} received, closing server gracefully...`);
+        await fastify.close();
+        process.exit(0);
+      } catch (err) {
+        fastify.log.error(err);
+        process.exit(1);
+      }
     })();
   });
 });

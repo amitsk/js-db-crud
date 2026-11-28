@@ -1,133 +1,82 @@
-import { FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { UserController } from "./user.controller";
+import { UserRepository } from "./user.repository";
 import { UserService } from "./user.service";
 import {
   createUserSchema,
   updateUserSchema,
   userIdParamSchema,
   listUsersQuerySchema,
+  userResponseSchema,
+  userListResponseSchema,
+  userMessageResponseSchema,
 } from "./user.schema";
 
 export async function userRoutes(fastify: FastifyInstance) {
-  const userService = new UserService(fastify.db);
+  const app = fastify.withTypeProvider<ZodTypeProvider>();
+  const userRepository = new UserRepository(fastify.db);
+  const userService = new UserService(userRepository);
   const userController = new UserController(userService);
 
   // GET /api/users - List all users with pagination
-  fastify.get(
+  app.get(
     "/",
     {
       schema: {
         querystring: listUsersQuerySchema,
-        response: {
-          200: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                id: { type: "number" },
-                email: { type: "string" },
-                name: { type: "string" },
-                role: { type: "string" },
-                createdAt: { type: "string" },
-                updatedAt: { type: "string" },
-              },
-            },
-          },
-        },
+        response: { 200: userListResponseSchema },
       },
     },
-    userController.listUsers.bind(userController),
+    (request, reply) => userController.listUsers(request, reply),
   );
 
   // GET /api/users/:id - Get user by ID
-  fastify.get(
+  app.get(
     "/:id",
     {
       schema: {
         params: userIdParamSchema,
-        response: {
-          200: {
-            type: "object",
-            properties: {
-              id: { type: "number" },
-              email: { type: "string" },
-              name: { type: "string" },
-              role: { type: "string" },
-              createdAt: { type: "string" },
-              updatedAt: { type: "string" },
-            },
-          },
-        },
+        response: { 200: userResponseSchema },
       },
     },
-    userController.getUser.bind(userController),
+    (request, reply) => userController.getUser(request, reply),
   );
 
   // POST /api/users - Create new user
-  fastify.post(
+  app.post(
     "/",
     {
       schema: {
         body: createUserSchema,
-        response: {
-          201: {
-            type: "object",
-            properties: {
-              id: { type: "number" },
-              email: { type: "string" },
-              name: { type: "string" },
-              role: { type: "string" },
-              createdAt: { type: "string" },
-              updatedAt: { type: "string" },
-            },
-          },
-        },
+        response: { 201: userResponseSchema },
       },
     },
-    userController.createUser.bind(userController),
+    (request, reply) => userController.createUser(request, reply),
   );
 
   // PUT /api/users/:id - Update user
-  fastify.put(
+  app.put(
     "/:id",
     {
       schema: {
         params: userIdParamSchema,
         body: updateUserSchema,
-        response: {
-          200: {
-            type: "object",
-            properties: {
-              id: { type: "number" },
-              email: { type: "string" },
-              name: { type: "string" },
-              role: { type: "string" },
-              createdAt: { type: "string" },
-              updatedAt: { type: "string" },
-            },
-          },
-        },
+        response: { 200: userResponseSchema },
       },
     },
-    userController.updateUser.bind(userController),
+    (request, reply) => userController.updateUser(request, reply),
   );
 
   // DELETE /api/users/:id - Delete user
-  fastify.delete(
+  app.delete(
     "/:id",
     {
       schema: {
         params: userIdParamSchema,
-        response: {
-          200: {
-            type: "object",
-            properties: {
-              message: { type: "string" },
-            },
-          },
-        },
+        response: { 200: userMessageResponseSchema },
       },
     },
-    userController.deleteUser.bind(userController),
+    (request, reply) => userController.deleteUser(request, reply),
   );
 }

@@ -15,9 +15,7 @@ export const orderItems = pgTable(
     quantity: integer("quantity").notNull(),
     priceAtPurchase: numeric("price_at_purchase", { precision: 10, scale: 2 }).notNull(),
   },
-  (table) => ({
-    pk: primaryKey({ columns: [table.orderId, table.productId] }),
-  }),
+  (table) => [primaryKey({ columns: [table.orderId, table.productId] })],
 );
 
 export const orderItemsRelations = relations(orderItems, ({ one }) => ({

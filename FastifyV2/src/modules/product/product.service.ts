@@ -1,14 +1,9 @@
 import createError from "http-errors";
-import { ProductRepository } from "./product.repository";
-import { CreateProductInput, UpdateProductInput } from "./product.schema";
-import { Database } from "../../db/index";
+import type { ProductRepository } from "./product.repository";
+import type { CreateProductInput, UpdateProductInput } from "./product.schema";
 
 export class ProductService {
-  private repository: ProductRepository;
-
-  constructor(db: Database) {
-    this.repository = new ProductRepository(db);
-  }
+  constructor(private repository: ProductRepository) {}
 
   async listProducts(limit: number, offset: number) {
     return await this.repository.findAll(limit, offset);
@@ -23,13 +18,12 @@ export class ProductService {
   }
 
   async createProduct(input: CreateProductInput) {
-    const newProduct = await this.repository.create({
+    return await this.repository.create({
       name: input.name,
       description: input.description,
       price: input.price,
       stock: input.stock,
     });
-    return newProduct;
   }
 
   async updateProduct(id: number, input: UpdateProductInput) {

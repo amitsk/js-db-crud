@@ -1,10 +1,11 @@
-import Fastify, { type FastifyError } from "fastify";
+import Fastify from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import compress from "@fastify/compress";
-import { config } from "./config";
-import { db } from "./db";
+import { config, resolveCorsOrigin } from "./config";
+import { db, pool } from "./db";
 import { registerRoutes } from "./app.simple";
+import { createErrorHandler } from "./shared/error-handler";
 
 const fastify = Fastify({
   logger: {
@@ -15,28 +16,28 @@ const fastify = Fastify({
 // Decorate fastify with db
 fastify.decorate("db", db);
 
+// Drain PostgreSQL connection pool cleanly on server close
+fastify.addHook("onClose", async () => {
+  await pool.end();
+});
+
 async function start() {
   try {
     // Register plugins
-    await fastify.register(cors, { origin: true });
-    await fastify.register(helmet);
+    await fastify.register(cors, {
+      origin: resolveCorsOrigin(),
+      credentials: true,
+    });
+    await fastify.register(helmet, {
+      contentSecurityPolicy: config.NODE_ENV === "production" ? undefined : false,
+    });
     await fastify.register(compress);
+
+    // Global error handler
+    fastify.setErrorHandler(createErrorHandler(config.NODE_ENV));
 
     // Register routes
     await registerRoutes(fastify);
-
-    // Global error handler
-    fastify.setErrorHandler((error: FastifyError, _request, reply) => {
-      fastify.log.error(error);
-
-      const statusCode = error.statusCode || 500;
-      const message = error.statusCode ? error.message : "Internal Server Error";
-
-      reply.status(statusCode).send({
-        error: message,
-        statusCode,
-      });
-    });
 
     // Start server
     await fastify.listen({ port: config.PORT, host: config.HOST });
@@ -52,11 +53,20 @@ async function start() {
 }
 
 // Graceful shutdown
+let isShuttingDown = false;
 ["SIGINT", "SIGTERM"].forEach((signal) => {
   process.on(signal, () => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+
     void (async () => {
-      await fastify.close();
-      process.exit(0);
+      try {
+        await fastify.close();
+        process.exit(0);
+      } catch (err) {
+        fastify.log.error(err);
+        process.exit(1);
+      }
     })();
   });
 });

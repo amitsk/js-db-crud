@@ -1,6 +1,6 @@
 # FastifyV2 - Simple Architecture (Recommended)
 
-A clean, minimal Fastify + Drizzle ORM API with **67% less code** than traditional layered architecture.
+A clean, minimal Fastify + Drizzle ORM API with **~42% less code** and **~48% fewer source files** than the layered enterprise version.
 
 ## 🎯 Philosophy
 
@@ -8,8 +8,8 @@ A clean, minimal Fastify + Drizzle ORM API with **67% less code** than tradition
 
 ## 📊 Stats
 
-- **Total Files**: 13 (vs 35 in complex version)
-- **Total Lines**: ~650 (vs ~2000 in complex version)
+- **Source Files**: 16 (vs 31 in complex version)
+- **Lines of Code**: ~850 (vs ~1,460 in complex version)
 - **Modules**: 3 (User, Product, Order)
 - **Architecture**: Route Handlers → Database
 - **Same Features**: Full CRUD, Transactions, Validation, Pagination
@@ -19,25 +19,30 @@ A clean, minimal Fastify + Drizzle ORM API with **67% less code** than tradition
 ```
 FastifyV2/
 ├── src/
-│   ├── server.simple.ts              # Main server (60 lines)
-│   ├── app.simple.ts                 # Route registration (20 lines)
+│   ├── server.simple.ts              # Main server (~64 lines)
+│   ├── app.simple.ts                 # Route registration (~22 lines)
+│   ├── app.simple.test.ts            # Integration test
 │   ├── config/index.ts               # Env validation
 │   ├── db/
 │   │   ├── index.ts                  # Database connection
-│   │   └── schema/                   # 4 table schemas
+│   │   └── schema/                   # 4 table schemas + barrel export
 │   ├── modules/
 │   │   ├── user/
-│   │   │   ├── user.routes.simple.ts    (110 lines - all logic)
-│   │   │   └── user.schema.ts           (40 lines - validation)
+│   │   │   ├── user.routes.simple.ts    (~139 lines - all logic)
+│   │   │   ├── user.schema.ts           (~33 lines - validation)
+│   │   │   └── user.schema.test.ts      (schema tests)
 │   │   ├── product/
-│   │   │   ├── product.routes.simple.ts (80 lines)
-│   │   │   └── product.schema.ts        (40 lines)
+│   │   │   ├── product.routes.simple.ts (~113 lines)
+│   │   │   ├── product.schema.ts        (~37 lines)
+│   │   │   └── product.schema.test.ts   (schema tests)
 │   │   └── order/
-│   │       ├── order.routes.simple.ts   (180 lines - with transactions)
-│   │       └── order.schema.ts          (40 lines)
+│   │       ├── order.routes.simple.ts   (~236 lines - with transactions)
+│   │       ├── order.schema.ts          (~41 lines)
+│   │       └── order.schema.test.ts     (schema tests)
 │   └── types/index.d.ts
 ├── package.json
 ├── tsconfig.json
+├── vitest.config.ts
 └── drizzle.config.ts
 ```
 
@@ -81,44 +86,52 @@ Visit: `http://localhost:3000`
 
 ## 💡 Code Example
 
-### Simple Version (110 lines in 1 file)
+### Simple Version (~139 lines in 1 route file)
 
 ```typescript
 // user.routes.simple.ts - Everything in one place
 export async function userRoutes(fastify: FastifyInstance) {
   // GET /api/users
-  fastify.get("/", { schema: { querystring: listUsersQuerySchema } }, async (request) => {
-    const { limit, offset } = request.query as any;
-    const users = await fastify.db.select().from(users).limit(limit).offset(offset);
-    return users.map(({ passwordHash, ...user }) => user);
-  });
+  fastify.get<{ Querystring: ListUsersQuery }>(
+    "/",
+    { schema: { querystring: listUsersQuerySchema } },
+    async (request) => {
+      const { limit, offset } = request.query;
+      const allUsers = await fastify.db.select().from(users).limit(limit).offset(offset);
+      return allUsers.map(({ passwordHash: _passwordHash, ...user }) => user);
+    },
+  );
 
   // POST /api/users
-  fastify.post("/", { schema: { body: createUserSchema } }, async (request, reply) => {
-    const body = request.body as any;
+  fastify.post<{ Body: CreateUserBody }>(
+    "/",
+    { schema: { body: createUserSchema } },
+    async (request, reply) => {
+      const body = request.body;
 
-    // Check email exists
-    const [existing] = await fastify.db
-      .select()
-      .from(users)
-      .where(eq(users.email, body.email))
-      .limit(1);
-    if (existing) throw createError(400, "Email already exists");
+      // Check email exists
+      const [existing] = await fastify.db
+        .select()
+        .from(users)
+        .where(eq(users.email, body.email))
+        .limit(1);
+      if (existing) throw createError(400, "Email already exists");
 
-    // Create user
-    const [newUser] = await fastify.db
-      .insert(users)
-      .values({
-        email: body.email,
-        passwordHash: `hashed_${body.password}`,
-        name: body.name,
-        role: body.role || "customer",
-      })
-      .returning();
+      // Create user
+      const [newUser] = await fastify.db
+        .insert(users)
+        .values({
+          email: body.email,
+          passwordHash: `hashed_${body.password}`,
+          name: body.name,
+          role: body.role || "customer",
+        })
+        .returning();
 
-    const { passwordHash, ...user } = newUser;
-    return reply.status(201).send(user);
-  });
+      const { passwordHash: _passwordHash, ...user } = newUser;
+      return reply.status(201).send(user);
+    },
+  );
 
   // ... other endpoints
 }
@@ -131,37 +144,39 @@ export async function userRoutes(fastify: FastifyInstance) {
 - Clear and straightforward
 - Easy to understand flow
 
-### vs Complex Version (435 lines across 6 files)
+### vs Complex Version (~335 lines across 6 files)
 
 ```typescript
-// user.routes.ts (150 lines)
-fastify.post('/', { schema: { body: createUserSchema } },
-  userController.createUser.bind(userController)
+// user.routes.ts (~133 lines)
+fastify.post(
+  "/",
+  { schema: { body: createUserSchema } },
+  userController.createUser.bind(userController),
 );
 
-// user.controller.ts (80 lines)
+// user.controller.ts (~43 lines)
 async createUser(request: FastifyRequest<{ Body: CreateUserInput }>, reply: FastifyReply) {
   const user = await this.service.createUser(request.body);
   return reply.status(201).send(user);
 }
 
-// user.service.ts (100 lines)
+// user.service.ts (~81 lines)
 async createUser(input: CreateUserInput) {
   const existing = await this.repository.findByEmail(input.email);
-  if (existing) throw createError(400, 'Email already exists');
+  if (existing) throw createError(400, "Email already exists");
 
   const newUser = await this.repository.create({
     email: input.email,
     passwordHash: `hashed_${input.password}`,
     name: input.name,
-    role: input.role || 'customer',
+    role: input.role || "customer",
   });
 
-  const { passwordHash, ...user } = newUser;
+  const { passwordHash: _passwordHash, ...user } = newUser;
   return user;
 }
 
-// user.repository.ts (60 lines)
+// user.repository.ts (~40 lines)
 async create(data: NewUser) {
   const result = await this.db.insert(users).values(data).returning();
   return result[0];
@@ -198,11 +213,18 @@ Both versions have:
 ```bash
 # Simple version (default, recommended)
 npm run dev              # Start with hot reload
-npm run start            # Production mode
+npm run build            # Bundle both entry points to dist/ (required before start)
+npm run start            # Production mode (dist/server.simple.js)
 
 # Complex version (if needed)
 npm run dev:complex      # Start complex architecture
-npm run start:complex    # Production with complex architecture
+npm run start:complex    # Production with complex architecture (dist/server.js)
+
+# Verification & Quality
+npm run typecheck        # TypeScript typecheck
+npm run lint             # Run oxlint (--deny-warnings)
+npm run format:check     # Check formatting with oxfmt
+npm test                 # Run Vitest test suite
 
 # Database
 npm run db:push          # Push schema changes
@@ -227,8 +249,8 @@ Until then, **keep it simple!**
 
 | Aspect            | Simple     | Complex    |
 | ----------------- | ---------- | ---------- |
-| **Files**         | 13         | 35         |
-| **Lines of Code** | 650        | 2000+      |
+| **Source Files**  | 16         | 31         |
+| **Lines of Code** | ~850       | ~1,460     |
 | **User Module**   | 2 files    | 6 files    |
 | **Readability**   | ⭐⭐⭐⭐⭐ | ⭐⭐⭐     |
 | **Dev Speed**     | ⚡ Fast    | 🐢 Slow    |

@@ -1,137 +1,82 @@
-import { FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { ProductController } from "./product.controller";
+import { ProductRepository } from "./product.repository";
 import { ProductService } from "./product.service";
 import {
   createProductSchema,
   updateProductSchema,
   productIdParamSchema,
   listProductsQuerySchema,
+  productResponseSchema,
+  productListResponseSchema,
+  productMessageResponseSchema,
 } from "./product.schema";
 
 export async function productRoutes(fastify: FastifyInstance) {
-  const productService = new ProductService(fastify.db);
+  const app = fastify.withTypeProvider<ZodTypeProvider>();
+  const productRepository = new ProductRepository(fastify.db);
+  const productService = new ProductService(productRepository);
   const productController = new ProductController(productService);
 
   // GET /api/products - List all products with pagination
-  fastify.get(
+  app.get(
     "/",
     {
       schema: {
         querystring: listProductsQuerySchema,
-        response: {
-          200: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                id: { type: "number" },
-                name: { type: "string" },
-                description: { type: ["string", "null"] },
-                price: { type: "string" },
-                stock: { type: "number" },
-                createdAt: { type: "string" },
-                updatedAt: { type: "string" },
-              },
-            },
-          },
-        },
+        response: { 200: productListResponseSchema },
       },
     },
-    productController.listProducts.bind(productController),
+    (request, reply) => productController.listProducts(request, reply),
   );
 
   // GET /api/products/:id - Get product by ID
-  fastify.get(
+  app.get(
     "/:id",
     {
       schema: {
         params: productIdParamSchema,
-        response: {
-          200: {
-            type: "object",
-            properties: {
-              id: { type: "number" },
-              name: { type: "string" },
-              description: { type: ["string", "null"] },
-              price: { type: "string" },
-              stock: { type: "number" },
-              createdAt: { type: "string" },
-              updatedAt: { type: "string" },
-            },
-          },
-        },
+        response: { 200: productResponseSchema },
       },
     },
-    productController.getProduct.bind(productController),
+    (request, reply) => productController.getProduct(request, reply),
   );
 
   // POST /api/products - Create new product
-  fastify.post(
+  app.post(
     "/",
     {
       schema: {
         body: createProductSchema,
-        response: {
-          201: {
-            type: "object",
-            properties: {
-              id: { type: "number" },
-              name: { type: "string" },
-              description: { type: ["string", "null"] },
-              price: { type: "string" },
-              stock: { type: "number" },
-              createdAt: { type: "string" },
-              updatedAt: { type: "string" },
-            },
-          },
-        },
+        response: { 201: productResponseSchema },
       },
     },
-    productController.createProduct.bind(productController),
+    (request, reply) => productController.createProduct(request, reply),
   );
 
   // PUT /api/products/:id - Update product
-  fastify.put(
+  app.put(
     "/:id",
     {
       schema: {
         params: productIdParamSchema,
         body: updateProductSchema,
-        response: {
-          200: {
-            type: "object",
-            properties: {
-              id: { type: "number" },
-              name: { type: "string" },
-              description: { type: ["string", "null"] },
-              price: { type: "string" },
-              stock: { type: "number" },
-              createdAt: { type: "string" },
-              updatedAt: { type: "string" },
-            },
-          },
-        },
+        response: { 200: productResponseSchema },
       },
     },
-    productController.updateProduct.bind(productController),
+    (request, reply) => productController.updateProduct(request, reply),
   );
 
   // DELETE /api/products/:id - Delete product
-  fastify.delete(
+  app.delete(
     "/:id",
     {
       schema: {
         params: productIdParamSchema,
-        response: {
-          200: {
-            type: "object",
-            properties: {
-              message: { type: "string" },
-            },
-          },
-        },
+        response: { 200: productMessageResponseSchema },
       },
     },
-    productController.deleteProduct.bind(productController),
+    (request, reply) => productController.deleteProduct(request, reply),
   );
 }

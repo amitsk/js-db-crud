@@ -1,18 +1,19 @@
-import { FastifyReply, FastifyRequest } from "fastify";
-import { OrderService } from "./order.service";
-import { CreateOrderInput, UpdateOrderInput, OrderIdParam, ListOrdersQuery } from "./order.schema";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import type { OrderService } from "./order.service";
+import type {
+  CreateOrderInput,
+  UpdateOrderInput,
+  OrderIdParam,
+  ListOrdersQuery,
+} from "./order.schema";
 
 export class OrderController {
-  private service: OrderService;
-
-  constructor(service: OrderService) {
-    this.service = service;
-  }
+  constructor(private service: OrderService) {}
 
   async listOrders(request: FastifyRequest<{ Querystring: ListOrdersQuery }>, reply: FastifyReply) {
     const { limit, offset, userId, status } = request.query;
-    const orders = await this.service.listOrders(Number(limit), Number(offset), {
-      userId: userId ? Number(userId) : undefined,
+    const orders = await this.service.listOrders(limit, offset, {
+      userId,
       status,
     });
     return reply.send(orders);
@@ -20,7 +21,7 @@ export class OrderController {
 
   async getOrder(request: FastifyRequest<{ Params: OrderIdParam }>, reply: FastifyReply) {
     const { id } = request.params;
-    const order = await this.service.getOrderById(Number(id));
+    const order = await this.service.getOrderById(id);
     return reply.send(order);
   }
 
@@ -34,13 +35,13 @@ export class OrderController {
     reply: FastifyReply,
   ) {
     const { id } = request.params;
-    const order = await this.service.updateOrder(Number(id), request.body);
+    const order = await this.service.updateOrder(id, request.body);
     return reply.send(order);
   }
 
   async deleteOrder(request: FastifyRequest<{ Params: OrderIdParam }>, reply: FastifyReply) {
     const { id } = request.params;
-    const result = await this.service.deleteOrder(Number(id));
+    const result = await this.service.deleteOrder(id);
     return reply.status(200).send(result);
   }
 }

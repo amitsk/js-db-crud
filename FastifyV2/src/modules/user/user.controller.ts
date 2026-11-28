@@ -1,23 +1,19 @@
-import { FastifyReply, FastifyRequest } from "fastify";
-import { UserService } from "./user.service";
-import { CreateUserInput, UpdateUserInput, UserIdParam, ListUsersQuery } from "./user.schema";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import type { UserService } from "./user.service";
+import type { CreateUserInput, UpdateUserInput, UserIdParam, ListUsersQuery } from "./user.schema";
 
 export class UserController {
-  private service: UserService;
-
-  constructor(service: UserService) {
-    this.service = service;
-  }
+  constructor(private service: UserService) {}
 
   async listUsers(request: FastifyRequest<{ Querystring: ListUsersQuery }>, reply: FastifyReply) {
     const { limit, offset } = request.query;
-    const users = await this.service.listUsers(Number(limit), Number(offset));
+    const users = await this.service.listUsers(limit, offset);
     return reply.send(users);
   }
 
   async getUser(request: FastifyRequest<{ Params: UserIdParam }>, reply: FastifyReply) {
     const { id } = request.params;
-    const user = await this.service.getUserById(Number(id));
+    const user = await this.service.getUserById(id);
     return reply.send(user);
   }
 
@@ -31,13 +27,13 @@ export class UserController {
     reply: FastifyReply,
   ) {
     const { id } = request.params;
-    const user = await this.service.updateUser(Number(id), request.body);
+    const user = await this.service.updateUser(id, request.body);
     return reply.send(user);
   }
 
   async deleteUser(request: FastifyRequest<{ Params: UserIdParam }>, reply: FastifyReply) {
     const { id } = request.params;
-    const result = await this.service.deleteUser(Number(id));
+    const result = await this.service.deleteUser(id);
     return reply.status(200).send(result);
   }
 }

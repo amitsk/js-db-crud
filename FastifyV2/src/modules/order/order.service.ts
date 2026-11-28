@@ -1,7 +1,7 @@
 import createError from "http-errors";
-import { OrderRepository } from "./order.repository";
-import { CreateOrderInput, UpdateOrderInput } from "./order.schema";
-import { Database } from "../../db/index";
+import { centsToPrice, priceToCents } from "../../shared/utils/money";
+import type { OrderRepository } from "./order.repository";
+import type { CreateOrderInput, UpdateOrderInput } from "./order.schema";
 
 type ProductDetail = {
   productId: number;
@@ -10,11 +10,7 @@ type ProductDetail = {
 };
 
 export class OrderService {
-  private repository: OrderRepository;
-
-  constructor(private db: Database) {
-    this.repository = new OrderRepository(db);
-  }
+  constructor(private repository: OrderRepository) {}
 
   async listOrders(limit: number, offset: number, filters?: { userId?: number; status?: string }) {
     return await this.repository.findAll(limit, offset, filters);
@@ -29,90 +25,88 @@ export class OrderService {
   }
 
   async createOrder(input: CreateOrderInput) {
-    // Validate user exists
-    const user = await this.repository.getUserById(input.userId);
-    if (!user) {
-      throw createError(400, "User not found");
-    }
+    // Sort by productId to acquire row locks in a consistent order and prevent deadlocks
+    const sortedItems = [...input.items].sort((a, b) => a.productId - b.productId);
 
-    // Validate all products exist and calculate total
-    let totalAmount = 0;
-    const productDetails: ProductDetail[] = [];
-
-    for (const item of input.items) {
-      const product = await this.repository.getProductById(item.productId);
-      if (!product) {
-        throw createError(400, `Product with ID ${item.productId} not found`);
+    const newOrderId = await this.repository.transaction(async (tx) => {
+      // Validate user exists inside transaction
+      const user = await this.repository.getUserById(input.userId, tx);
+      if (!user) {
+        throw createError(400, "User not found");
       }
-      if (product.stock < item.quantity) {
-        throw createError(
-          400,
-          `Insufficient stock for product ${product.name}. Available: ${product.stock}, Requested: ${item.quantity}`,
-        );
-      }
-      const itemTotal = parseFloat(product.price) * item.quantity;
-      totalAmount += itemTotal;
-      productDetails.push({
-        productId: item.productId,
-        quantity: item.quantity,
-        priceAtPurchase: product.price,
-      });
-    }
 
-    // Create order and order items in a transaction
-    return await this.db.transaction(async (tx) => {
+      // Lock products FOR UPDATE, verify stock, and calculate total in exact cents
+      let totalCents = 0;
+      const productDetails: ProductDetail[] = [];
+
+      for (const item of sortedItems) {
+        const product = await this.repository.getProductByIdForUpdate(item.productId, tx);
+        if (!product) {
+          throw createError(400, `Product with ID ${item.productId} not found`);
+        }
+        if (product.stock < item.quantity) {
+          throw createError(
+            400,
+            `Insufficient stock for product ${product.name}. Available: ${product.stock}, Requested: ${item.quantity}`,
+          );
+        }
+
+        totalCents += priceToCents(product.price) * item.quantity;
+        productDetails.push({
+          productId: item.productId,
+          quantity: item.quantity,
+          priceAtPurchase: product.price,
+        });
+      }
+
       // Create the order
-      const newOrder = await tx
-        .insert((await import("../../db/schema/index")).orders)
-        .values({
+      const newOrder = await this.repository.create(
+        {
           userId: input.userId,
-          totalAmount: totalAmount.toFixed(2),
+          totalAmount: centsToPrice(totalCents),
           status: input.status || "pending",
-        })
-        .returning();
+        },
+        tx,
+      );
 
       // Create order items
       const orderItemsData = productDetails.map((detail) => ({
-        orderId: newOrder[0].id,
+        orderId: newOrder.id,
         productId: detail.productId,
         quantity: detail.quantity,
         priceAtPurchase: detail.priceAtPurchase,
       }));
+      await this.repository.createOrderItems(orderItemsData, tx);
 
-      await tx.insert((await import("../../db/schema/index")).orderItems).values(orderItemsData);
-
-      // Update product stock
-      const { products } = await import("../../db/schema/index");
-      const { eq, sql } = await import("drizzle-orm");
-
-      for (const item of input.items) {
-        await tx
-          .update(products)
-          .set({
-            stock: sql`${products.stock} - ${item.quantity}`,
-          })
-          .where(eq(products.id, item.productId));
+      // Decrement product stock and bump updatedAt
+      const now = new Date();
+      for (const item of sortedItems) {
+        await this.repository.decrementProductStock(item.productId, item.quantity, now, tx);
       }
 
-      // Fetch and return the complete order
-      const completeOrder = await this.repository.findById(newOrder[0].id);
-      return completeOrder;
+      return newOrder.id;
     });
+
+    // Fetch and return the complete committed order
+    const completeOrder = await this.repository.findById(newOrderId);
+    if (!completeOrder) {
+      throw createError(500, "Failed to load created order");
+    }
+    return completeOrder;
   }
 
   async updateOrder(id: number, input: UpdateOrderInput) {
-    const existingOrder = await this.repository.findById(id);
-    if (!existingOrder) {
-      throw createError(404, "Order not found");
-    }
-
     const updatedOrder = await this.repository.update(id, input);
     if (!updatedOrder) {
       throw createError(404, "Order not found");
     }
 
     // Fetch complete order with items
-    return await this.repository.findById(id);
+    const completeOrder = await this.repository.findById(id);
+    if (!completeOrder) {
+      throw createError(404, "Order not found");
+    }
+    return completeOrder;
   }
 
   async deleteOrder(id: number) {

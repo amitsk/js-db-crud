@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const timestampSchema = z.union([z.date(), z.string()]);
+
 export const createProductSchema = z.object({
   name: z.string().min(1).max(255),
   description: z.string().optional(),
@@ -29,6 +31,22 @@ export const listProductsQuerySchema = z.object({
     .optional()
     .default(10),
   offset: z.string().transform(Number).pipe(z.number().int().nonnegative()).optional().default(0),
+});
+
+export const productResponseSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  description: z.string().nullable(),
+  price: z.string(),
+  stock: z.number(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+});
+
+export const productListResponseSchema = z.array(productResponseSchema);
+
+export const productMessageResponseSchema = z.object({
+  message: z.string(),
 });
 
 export type CreateProductInput = z.infer<typeof createProductSchema>;

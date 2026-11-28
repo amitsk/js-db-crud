@@ -2,7 +2,7 @@
 
 ## 🎯 TL;DR
 
-**Use the SIMPLE version (default).** It's 67% less code, easier to understand, and perfect for most APIs.
+**Use the SIMPLE version (default).** It's ~42% less code (~48% fewer source files), easier to understand, and perfect for most APIs.
 
 ## 🤔 Quick Decision Tree
 
@@ -28,8 +28,8 @@ Is this a standard CRUD API?
 
 | Question                | Simple      | Complex            |
 | ----------------------- | ----------- | ------------------ |
-| **Lines of code**       | 650         | 2000+              |
-| **Files**               | 13          | 35                 |
+| **Lines of code**       | ~850        | ~1,460             |
+| **Source files**        | 16          | 31                 |
 | **Learning curve**      | Easy        | Medium             |
 | **Time to add feature** | Fast        | Slow               |
 | **Understand flow**     | 1 file      | 4 files            |
@@ -221,7 +221,7 @@ test("create user", async () => {
   const response = await app.inject({
     method: "POST",
     url: "/api/users",
-    payload: { email: "test@test.com", name: "Test" },
+    payload: { email: "test@test.com", password: "password123", name: "Test" },
   });
   expect(response.statusCode).toBe(201);
 });
@@ -230,12 +230,14 @@ test("create user", async () => {
 ### Complex Version
 
 ```typescript
-// Unit test (test service in isolation)
+// Unit test (test service in isolation with injected mock repository)
 test("createUser throws on duplicate email", async () => {
   const mockRepo = { findByEmail: () => Promise.resolve({ id: 1 }) };
   const service = new UserService(mockRepo);
 
-  await expect(service.createUser({ email: "test@test.com" })).rejects.toThrow("Email exists");
+  await expect(
+    service.createUser({ email: "test@test.com", password: "password123", name: "Test" }),
+  ).rejects.toThrow("Email already exists");
 });
 ```
 

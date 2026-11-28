@@ -4,7 +4,7 @@ A complete, production-ready REST API built with Fastify, Drizzle ORM, PostgreSQ
 
 ## 🚀 Features
 
-- **Modern Stack**: Fastify 5.x, Drizzle ORM 0.33+, TypeScript 5.x, Zod 3.x
+- **Modern Stack**: Fastify 5.x, Drizzle ORM 0.45+, TypeScript 7.x, Zod 4.x
 - **Type-Safe**: Full TypeScript implementation with strict mode
 - **Modular Architecture**: Clean separation with controller → service → repository pattern
 - **Database**: PostgreSQL with Drizzle ORM and automatic migrations
@@ -58,10 +58,12 @@ FastifyV2/
 │   ├── plugins/
 │   │   └── drizzle.plugin.ts     # Drizzle plugin with 'db' decorator
 │   ├── shared/
-│   │   ├── decorators/
-│   │   │   └── tx.decorator.ts   # Transaction helper
-│   │   └── plugins/
-│   │       └── auth.plugin.ts    # JWT auth stub
+│   │   ├── error-handler.ts      # Global validation, PG & HTTP error handler
+│   │   ├── plugins/
+│   │   │   └── auth.plugin.ts    # JWT auth stub
+│   │   └── utils/
+│   │       ├── money.ts          # Exact integer-cent arithmetic
+│   │       └── password.ts       # Node crypto.scrypt password hashing
 │   └── types/
 │       └── index.d.ts            # Fastify type extensions
 ├── package.json
@@ -140,9 +142,9 @@ FastifyV2/
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 24.x (see `mise.toml` and `package.json` `engines`)
 - PostgreSQL 14+
-- npm or yarn
+- npm or pnpm
 
 ### Installation Steps
 
@@ -181,11 +183,13 @@ npm run db:migrate
 npm run db:push
 ```
 
-4. **Start development server**
+4. **Start development server (Complex architecture)**
 
 ```bash
-npm run dev
+npm run dev:complex
 ```
+
+> Note: `npm run dev` starts the Simple architecture (`src/server.simple.ts`) by default.
 
 Server will be running at `http://localhost:3000`
 
@@ -438,6 +442,7 @@ All errors follow this format:
 
 - `400` - Bad Request (validation error, business logic error)
 - `404` - Not Found
+- `409` - Conflict (duplicate email, unique or foreign key constraint violation)
 - `500` - Internal Server Error
 
 **Validation errors** include a `details` array with field-specific errors.
@@ -449,13 +454,21 @@ All errors follow this format:
 ### Available Scripts
 
 ```bash
-npm run dev         # Start dev server with hot reload (tsx watch)
-npm run build       # Compile TypeScript to dist/
-npm run start       # Run compiled JS (production)
-npm run db:generate # Generate migration files from schema
-npm run db:migrate  # Apply migrations to database
-npm run db:push     # Push schema changes (dev only, bypasses migrations)
-npm run db:studio   # Open Drizzle Studio GUI
+npm run dev           # Start Simple dev server with hot reload (tsx watch)
+npm run dev:complex   # Start Complex dev server with hot reload (tsx watch)
+npm run build         # Bundle both entry points to dist/ with tsup
+npm run start         # Run compiled Simple server (dist/server.simple.js)
+npm run start:complex # Run compiled Complex server (dist/server.js)
+npm run typecheck     # Run TypeScript type checking (tsc --noEmit)
+npm run lint          # Lint with oxlint (--deny-warnings)
+npm run format        # Format code with oxfmt
+npm run format:check  # Check formatting with oxfmt
+npm test              # Run Vitest test suite once
+npm run test:watch    # Run Vitest in watch mode
+npm run db:generate   # Generate migration files from schema
+npm run db:migrate    # Apply migrations to database
+npm run db:push       # Push schema changes (dev only, bypasses migrations)
+npm run db:studio     # Open Drizzle Studio GUI
 ```
 
 ### Database Management
@@ -519,14 +532,9 @@ await db.transaction(async (tx) => {
 
 ## 🔐 Security Notes
 
-1. **Password Hashing**: The current implementation uses a stub (`hashed_${password}`). In production, use `bcrypt` or `argon2`:
+1. **Password Hashing**: Passwords are hashed using Node's built-in `crypto.scrypt` with per-user random 16-byte salts and `crypto.timingSafeEqual` verification (`src/shared/utils/password.ts`).
 
-   ```typescript
-   import bcrypt from "bcrypt";
-   const passwordHash = await bcrypt.hash(password, 10);
-   ```
-
-2. **JWT Authentication**: Auth plugin is stubbed. Implement using `@fastify/jwt`:
+2. **JWT Authentication**: Auth plugin is stubbed (`src/shared/plugins/auth.plugin.ts`). Implement using `@fastify/jwt`:
 
    ```typescript
    await fastify.register(import("@fastify/jwt"), {
@@ -534,9 +542,9 @@ await db.transaction(async (tx) => {
    });
    ```
 
-3. **CORS**: Configure properly for production in `server.ts`
+3. **CORS**: Controlled via the `CORS_ORIGIN` environment variable (defaults to disabled in production, enabled in development).
 
-4. **Environment Variables**: Never commit `.env.local` to version control
+4. **Environment Variables**: Never commit `.env.local` to version control.
 
 ---
 
@@ -544,34 +552,37 @@ await db.transaction(async (tx) => {
 
 ### Production
 
-- `fastify` (^5.2.0) - Web framework
-- `drizzle-orm` (^0.33.0) - ORM
-- `pg` (^8.13.1) - PostgreSQL driver
-- `zod` (^3.23.8) - Schema validation
-- `@fastify/type-provider-zod` (^5.0.0) - Zod integration
-- `fastify-plugin` (^5.0.1) - Plugin system
-- `http-errors` (^2.0.0) - HTTP error utilities
-- `@fastify/cors` (^10.0.1) - CORS support
-- `@fastify/helmet` (^12.0.1) - Security headers
-- `@fastify/compress` (^8.0.1) - Response compression
-- `dotenv` (^16.4.7) - Environment variables
+- `fastify` (^5.12.8) - Web framework
+- `drizzle-orm` (^0.45.4) - ORM
+- `pg` (^8.23.1) - PostgreSQL driver
+- `zod` (^4.6.7) - Schema validation
+- `fastify-type-provider-zod` (^7.0.0) - Zod integration
+- `fastify-plugin` (^6.0.1) - Plugin system
+- `http-errors` (^2.0.1) - HTTP error utilities
+- `@fastify/cors` (^11.4.3) - CORS support
+- `@fastify/helmet` (^13.2.0) - Security headers
+- `@fastify/compress` (^9.3.0) - Response compression
+- `dotenv` (^18.0.10) - Environment variables
 
 ### Development
 
-- `typescript` (^5.7.2)
-- `tsx` (^4.19.2) - TypeScript executor
-- `drizzle-kit` (^0.24.2) - Migrations CLI
-- `@types/*` - Type definitions
+- `typescript` (^7.0.2) - TypeScript compiler
+- `tsup` (^9.0.0) - ESM bundler
+- `tsx` (^4.23.15) - TypeScript executor
+- `vitest` (^5.1.2) - Test runner
+- `oxlint` (^1.95.0) & `oxlint-tsgolint` (^7.0.2009) - Type-aware linter
+- `oxfmt` (^0.80.0) - Formatter
+- `drizzle-kit` (^0.31.11) - Migrations CLI
+- `pino-pretty` (^13.2.0) - Pretty development logger transport
+- `@types/node` (^24.19.4), `@types/pg` (^8.20.0), `@types/http-errors` (^2.0.5) - Type definitions
 
 ---
 
 ## 🚦 Next Steps
 
-- [ ] Implement proper password hashing (bcrypt/argon2)
-- [ ] Add JWT authentication
+- [ ] Add JWT authentication & role-based authorization
 - [ ] Add API rate limiting
-- [ ] Add request logging
-- [ ] Add unit/integration tests
+- [ ] Add PostgreSQL end-to-end tests alongside existing unit/route tests
 - [ ] Add API documentation (Swagger/OpenAPI)
 - [ ] Add Docker support
 - [ ] Add CI/CD pipeline

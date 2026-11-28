@@ -4,9 +4,11 @@
 
 ### 1. Install Dependencies
 
+Requires **Node.js 24.x** (see `mise.toml`) and **PostgreSQL 14+**.
+
 ```bash
 cd FastifyV2
-npm install
+npm install   # or: pnpm install
 ```
 
 ### 2. Setup Database
@@ -25,7 +27,11 @@ CREATE DATABASE fastifyv2;
 
 ### 3. Configure Environment
 
-The `.env.local` file is already created. Update the DATABASE_URL if needed:
+Create `.env.local` from the template if you don't have one yet, then update `DATABASE_URL` if needed:
+
+```bash
+cp .env.example .env.local
+```
 
 ```env
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/fastifyv2
@@ -50,7 +56,8 @@ npm run db:push
 ### 5. Start the Server
 
 ```bash
-npm run dev
+npm run dev           # Simple architecture (default)
+# npm run dev:complex # Complex repository architecture
 ```
 
 Visit: `http://localhost:3000`
@@ -120,10 +127,10 @@ Visit: `http://localhost:4983` (or the port shown in terminal)
 ## 🎯 Next Steps
 
 1. Review the full API documentation in [README.md](README.md)
-2. Explore the modular code structure
-3. Implement JWT authentication (see `src/shared/plugins/auth.plugin.ts`)
-4. Add tests
-5. Customize for your use case
+2. Run verification checks: `npm run typecheck`, `npm run lint`, `npm run format:check`, and `npm test`
+3. Explore the dual-architecture code structure ([WHICH_VERSION.md](WHICH_VERSION.md))
+4. Implement JWT authentication (see `src/shared/plugins/auth.plugin.ts`)
+5. Expand tests and customize for your use case
 
 ---
 

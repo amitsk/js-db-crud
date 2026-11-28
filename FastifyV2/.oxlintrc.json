@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "promise", "node", "vitest"],
+  "env": {
+    "node": true
+  },
+  "options": {
+    "denyWarnings": true,
+    "typeAware": true
+  },
+  "rules": {
+    "typescript/no-misused-promises": "error"
+  },
+  "ignorePatterns": ["dist/**"]
+}

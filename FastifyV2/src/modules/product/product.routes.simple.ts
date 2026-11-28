@@ -1,38 +1,49 @@
-import { FastifyInstance } from "fastify";
-import { eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { asc, eq } from "drizzle-orm";
 import createError from "http-errors";
-import { z } from "zod";
 import { products } from "../../db/schema";
 import {
   createProductSchema,
   updateProductSchema,
   productIdParamSchema,
   listProductsQuerySchema,
+  productResponseSchema,
+  productListResponseSchema,
+  productMessageResponseSchema,
 } from "./product.schema";
 
-type ProductIdParams = z.infer<typeof productIdParamSchema>;
-type ListProductsQuery = z.infer<typeof listProductsQuerySchema>;
-type CreateProductBody = z.infer<typeof createProductSchema>;
-type UpdateProductBody = z.infer<typeof updateProductSchema>;
-
 export async function productRoutes(fastify: FastifyInstance) {
+  const app = fastify.withTypeProvider<ZodTypeProvider>();
+
   // GET /api/products - List all products
-  fastify.get<{ Querystring: ListProductsQuery }>(
+  app.get(
     "/",
     {
-      schema: { querystring: listProductsQuerySchema },
+      schema: {
+        querystring: listProductsQuerySchema,
+        response: { 200: productListResponseSchema },
+      },
     },
     async (request) => {
       const { limit, offset } = request.query;
-      return await fastify.db.select().from(products).limit(limit).offset(offset);
+      return await fastify.db
+        .select()
+        .from(products)
+        .orderBy(asc(products.id))
+        .limit(limit)
+        .offset(offset);
     },
   );
 
   // GET /api/products/:id - Get product by ID
-  fastify.get<{ Params: ProductIdParams }>(
+  app.get(
     "/:id",
     {
-      schema: { params: productIdParamSchema },
+      schema: {
+        params: productIdParamSchema,
+        response: { 200: productResponseSchema },
+      },
     },
     async (request) => {
       const { id } = request.params;
@@ -49,10 +60,13 @@ export async function productRoutes(fastify: FastifyInstance) {
   );
 
   // POST /api/products - Create product
-  fastify.post<{ Body: CreateProductBody }>(
+  app.post(
     "/",
     {
-      schema: { body: createProductSchema },
+      schema: {
+        body: createProductSchema,
+        response: { 201: productResponseSchema },
+      },
     },
     async (request, reply) => {
       const body = request.body;
@@ -63,7 +77,7 @@ export async function productRoutes(fastify: FastifyInstance) {
           name: body.name,
           description: body.description,
           price: body.price,
-          stock: body.stock || 0,
+          stock: body.stock ?? 0,
         })
         .returning();
 
@@ -72,12 +86,13 @@ export async function productRoutes(fastify: FastifyInstance) {
   );
 
   // PUT /api/products/:id - Update product
-  fastify.put<{ Params: ProductIdParams; Body: UpdateProductBody }>(
+  app.put(
     "/:id",
     {
       schema: {
         params: productIdParamSchema,
         body: updateProductSchema,
+        response: { 200: productResponseSchema },
       },
     },
     async (request) => {
@@ -96,15 +111,21 @@ export async function productRoutes(fastify: FastifyInstance) {
   );
 
   // DELETE /api/products/:id - Delete product
-  fastify.delete<{ Params: ProductIdParams }>(
+  app.delete(
     "/:id",
     {
-      schema: { params: productIdParamSchema },
+      schema: {
+        params: productIdParamSchema,
+        response: { 200: productMessageResponseSchema },
+      },
     },
     async (request, reply) => {
       const { id } = request.params;
 
-      const [deleted] = await fastify.db.delete(products).where(eq(products.id, id)).returning();
+      const [deleted] = await fastify.db
+        .delete(products)
+        .where(eq(products.id, id))
+        .returning({ id: products.id });
       if (!deleted) throw createError(404, "Product not found");
 
       return reply.send({ message: "Product deleted successfully" });

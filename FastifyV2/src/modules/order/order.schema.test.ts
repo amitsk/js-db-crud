@@ -6,8 +6,17 @@ describe("order schemas", () => {
     expect(listOrdersQuerySchema.parse({})).toEqual({ limit: 10, offset: 0 });
   });
 
-  it("requires at least one order item", () => {
+  it("requires at least one order item and rejects duplicate productIds", () => {
     expect(createOrderSchema.safeParse({ userId: 1, items: [] }).success).toBe(false);
+    expect(
+      createOrderSchema.safeParse({
+        userId: 1,
+        items: [
+          { productId: 2, quantity: 1 },
+          { productId: 2, quantity: 3 },
+        ],
+      }).success,
+    ).toBe(false);
     expect(
       createOrderSchema.parse({
         userId: 1,
