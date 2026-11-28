@@ -1,37 +1,47 @@
-import { Product as ProductType } from "../../../../infrastructure/database/src"
+export interface ProductProps {
+  id: number;
+  name: string;
+  description: string | null;
+  price: string;
+  stock: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface CreateProductRecord {
+  name: string;
+  description?: string;
+  price: string;
+  stock: number;
+}
+
+export interface UpdateProductRecord {
+  name?: string;
+  description?: string;
+  price?: string;
+  stock?: number;
+}
 
 export class Product {
   constructor(
     public readonly id: number,
-    public name: string,
-    public price: number,
-    public stock: number,
+    public readonly name: string,
+    public readonly description: string | null,
+    public readonly price: string,
+    public readonly stock: number,
     public readonly createdAt: Date,
-    public updatedAt: Date,
-    public description?: string,
+    public readonly updatedAt: Date,
   ) {}
 
-  static fromDb(product: ProductType): Product {
+  static create(props: ProductProps): Product {
     return new Product(
-      product.id,
-      product.name,
-      Number(product.price),
-      product.stock,
-      product.createdAt,
-      product.updatedAt,
-      product.description || undefined,
-    )
-  }
-
-  toDb() {
-    return {
-      id: this.id,
-      name: this.name,
-      description: this.description,
-      price: this.price.toString(),
-      stock: this.stock,
-      createdAt: this.createdAt,
-      updatedAt: this.updatedAt,
-    }
+      props.id,
+      props.name,
+      props.description,
+      props.price,
+      props.stock,
+      props.createdAt,
+      props.updatedAt,
+    );
   }
 }

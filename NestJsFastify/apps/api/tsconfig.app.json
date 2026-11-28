@@ -1,9 +1,7 @@
 {
-  "extends": "./tsconfig.json",
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "outDir": "../../dist/out-tsc",
-    "module": "commonjs",
-    "target": "ES2022",
+    "outDir": "../../dist/apps/api",
     "types": ["node"]
   },
   "files": ["src/main.ts"],

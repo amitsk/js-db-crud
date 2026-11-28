@@ -1,2 +1,2 @@
-export * from "./order.entity"
-export * from "./order.repository.interface"
+export * from "./order.entity";
+export * from "./order.repository.interface";

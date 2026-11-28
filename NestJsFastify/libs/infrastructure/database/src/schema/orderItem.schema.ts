@@ -1,7 +1,7 @@
-import { pgTable, integer, numeric, primaryKey } from "drizzle-orm/pg-core"
-import { relations } from "drizzle-orm"
-import { orders } from "./order.schema"
-import { products } from "./product.schema"
+import { pgTable, integer, numeric, primaryKey } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
+import { orders } from "./order.schema";
+import { products } from "./product.schema";
 
 export const orderItems = pgTable(
   "order_items",
@@ -18,10 +18,8 @@ export const orderItems = pgTable(
       scale: 2,
     }).notNull(),
   },
-  (table) => ({
-    pk: primaryKey({ columns: [table.orderId, table.productId] }),
-  }),
-)
+  (table) => [primaryKey({ columns: [table.orderId, table.productId] })],
+);
 
 export const orderItemsRelations = relations(orderItems, ({ one }) => ({
   order: one(orders, {
@@ -32,7 +30,7 @@ export const orderItemsRelations = relations(orderItems, ({ one }) => ({
     fields: [orderItems.productId],
     references: [products.id],
   }),
-}))
+}));
 
-export type OrderItem = typeof orderItems.$inferSelect
-export type NewOrderItem = typeof orderItems.$inferInsert
+export type OrderItem = typeof orderItems.$inferSelect;
+export type NewOrderItem = typeof orderItems.$inferInsert;

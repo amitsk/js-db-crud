@@ -1,14 +1,6 @@
-import {
-  pgTable,
-  serial,
-  varchar,
-  text,
-  numeric,
-  integer,
-  timestamp,
-} from "drizzle-orm/pg-core"
-import { relations } from "drizzle-orm"
-import { orderItems } from "./orderItem.schema"
+import { pgTable, serial, varchar, text, numeric, integer, timestamp } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
+import { orderItems } from "./orderItem.schema";
 
 export const products = pgTable("products", {
   id: serial("id").primaryKey(),
@@ -18,11 +10,11 @@ export const products = pgTable("products", {
   stock: integer("stock").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-})
+});
 
 export const productsRelations = relations(products, ({ many }) => ({
   orderItems: many(orderItems),
-}))
+}));
 
-export type Product = typeof products.$inferSelect
-export type NewProduct = typeof products.$inferInsert
+export type Product = typeof products.$inferSelect;
+export type NewProduct = typeof products.$inferInsert;

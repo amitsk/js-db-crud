@@ -1,33 +1,75 @@
-import { Injectable } from "@nestjs/common"
-import { User } from "../domain/user.entity"
-import { UserRepository } from "../infrastructure/user.repository"
-import { NewUser } from "../../../../infrastructure/database/src"
+import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { hashPassword, type PaginatedResult } from "@nestjs-fastify-monolith/core";
+import type { UpdateUserRecord, User } from "../domain/user.entity";
+import { USER_REPOSITORY, type IUserRepository } from "../domain/user.repository.interface";
+
+export interface CreateUserInput {
+  email: string;
+  password: string;
+  name: string;
+  role?: string;
+}
 
 @Injectable()
 export class UserService {
-  constructor(private readonly userRepository: UserRepository) {}
+  constructor(
+    @Inject(USER_REPOSITORY)
+    private readonly userRepository: IUserRepository,
+  ) {}
 
-  async findAll(limit: number, offset: number): Promise<User[]> {
-    return this.userRepository.findAll(limit, offset)
+  async findAll(limit: number, offset: number): Promise<PaginatedResult<User>> {
+    const { items, total } = await this.userRepository.findAll(limit, offset);
+    return { data: items, total, limit, offset };
   }
 
-  async findById(id: number): Promise<User | null> {
-    return this.userRepository.findById(id)
+  async findById(id: number): Promise<User> {
+    const user = await this.userRepository.findById(id);
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+    return user;
   }
 
-  async findByEmail(email: string): Promise<User | null> {
-    return this.userRepository.findByEmail(email)
+  async create(input: CreateUserInput): Promise<User> {
+    const existing = await this.userRepository.findByEmail(input.email);
+    if (existing) {
+      throw new ConflictException("Email already exists");
+    }
+
+    const passwordHash = await hashPassword(input.password);
+    return await this.userRepository.create({
+      email: input.email,
+      passwordHash,
+      name: input.name,
+      role: input.role ?? "customer",
+    });
   }
 
-  async create(userData: NewUser): Promise<User> {
-    return this.userRepository.create(userData)
+  async update(id: number, input: UpdateUserRecord): Promise<User> {
+    const existing = await this.userRepository.findById(id);
+    if (!existing) {
+      throw new NotFoundException("User not found");
+    }
+
+    if (input.email && input.email !== existing.email) {
+      const conflict = await this.userRepository.findByEmail(input.email);
+      if (conflict) {
+        throw new ConflictException("Email already exists");
+      }
+    }
+
+    const updated = await this.userRepository.update(id, input);
+    if (!updated) {
+      throw new NotFoundException("User not found");
+    }
+    return updated;
   }
 
-  async update(id: number, userData: Partial<NewUser>): Promise<User | null> {
-    return this.userRepository.update(id, userData)
-  }
-
-  async delete(id: number): Promise<boolean> {
-    return this.userRepository.delete(id)
+  async delete(id: number): Promise<{ message: string }> {
+    const deleted = await this.userRepository.delete(id);
+    if (!deleted) {
+      throw new NotFoundException("User not found");
+    }
+    return { message: "User deleted successfully" };
   }
 }

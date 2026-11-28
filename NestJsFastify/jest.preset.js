@@ -1,19 +1,11 @@
-const { pathsToModuleNameMapper } = require("ts-jest")
+const path = require("node:path");
+const { pathsToModuleNameMapper } = require("ts-jest");
+const { compilerOptions } = require("./tsconfig.base.json");
 
 module.exports = {
   preset: "ts-jest",
   testEnvironment: "node",
-  moduleNameMapping: pathsToModuleNameMapper({
-    "@nestjs-fastify-monolith/api": ["apps/api/src/index.ts"],
-    "@nestjs-fastify-monolith/core": ["libs/core/src/index.ts"],
-    "@nestjs-fastify-monolith/shared": ["libs/shared/src/index.ts"],
-    "@nestjs-fastify-monolith/domain/user": ["libs/domain/user/src/index.ts"],
-    "@nestjs-fastify-monolith/domain/product": [
-      "libs/domain/product/src/index.ts",
-    ],
-    "@nestjs-fastify-monolith/domain/order": ["libs/domain/order/src/index.ts"],
-    "@nestjs-fastify-monolith/infrastructure/database": [
-      "libs/infrastructure/database/src/index.ts",
-    ],
+  moduleNameMapper: pathsToModuleNameMapper(compilerOptions.paths, {
+    prefix: `${path.resolve(__dirname)}/`,
   }),
-}
+};

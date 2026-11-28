@@ -1,34 +1,81 @@
-import { Order as OrderType } from "../../../../infrastructure/database/src"
+export interface OrderProps {
+  id: number;
+  userId: number;
+  totalAmount: string;
+  status: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface OrderUserSummary {
+  id: number;
+  email: string;
+  name: string;
+}
+
+export interface OrderItemProductSummary {
+  id: number;
+  name: string;
+  price: string;
+}
+
+export interface OrderItemDetail {
+  orderId: number;
+  productId: number;
+  quantity: number;
+  priceAtPurchase: string;
+  product: OrderItemProductSummary | null;
+}
+
+export interface OrderWithDetails {
+  order: Order;
+  user: OrderUserSummary | null;
+  items: OrderItemDetail[];
+}
+
+export interface OrderSummary {
+  order: Order;
+  user: OrderUserSummary | null;
+}
+
+export interface CreateOrderRecord {
+  userId: number;
+  totalAmount: string;
+  status: string;
+}
+
+export interface CreateOrderItemRecord {
+  orderId: number;
+  productId: number;
+  quantity: number;
+  priceAtPurchase: string;
+}
+
+export interface OrderProductSnapshot {
+  id: number;
+  name: string;
+  price: string;
+  stock: number;
+}
 
 export class Order {
   constructor(
     public readonly id: number,
-    public userId: number,
-    public totalAmount: number,
-    public status: string,
+    public readonly userId: number,
+    public readonly totalAmount: string,
+    public readonly status: string,
     public readonly createdAt: Date,
-    public updatedAt: Date,
+    public readonly updatedAt: Date,
   ) {}
 
-  static fromDb(order: OrderType): Order {
+  static create(props: OrderProps): Order {
     return new Order(
-      order.id,
-      order.userId,
-      Number(order.totalAmount),
-      order.status,
-      order.createdAt,
-      order.updatedAt,
-    )
-  }
-
-  toDb() {
-    return {
-      id: this.id,
-      userId: this.userId,
-      totalAmount: this.totalAmount.toString(),
-      status: this.status,
-      createdAt: this.createdAt,
-      updatedAt: this.updatedAt,
-    }
+      props.id,
+      props.userId,
+      props.totalAmount,
+      props.status,
+      props.createdAt,
+      props.updatedAt,
+    );
   }
 }

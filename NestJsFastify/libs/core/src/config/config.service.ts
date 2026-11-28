@@ -3,16 +3,17 @@ import { z } from "zod";
 
 const configSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
-  PORT: z.coerce.number().default(3000),
+  PORT: z.coerce.number().int().positive().default(3000),
   HOST: z.string().default("0.0.0.0"),
-  DATABASE_URL: z.string().url(),
+  DATABASE_URL: z.url(),
+  CORS_ORIGIN: z.string().optional(),
 });
 
 type Config = z.infer<typeof configSchema>;
 
 @Injectable()
 export class ConfigService {
-  private config: Config;
+  private readonly config: Config;
 
   constructor() {
     this.config = configSchema.parse(process.env);
@@ -32,6 +33,20 @@ export class ConfigService {
 
   get databaseUrl() {
     return this.config.DATABASE_URL;
+  }
+
+  get corsOrigin(): boolean | string | string[] {
+    if (!this.config.CORS_ORIGIN) {
+      return !this.isProduction;
+    }
+
+    const origins = this.config.CORS_ORIGIN.split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean);
+
+    if (origins.length === 0) return !this.isProduction;
+    if (origins.length === 1) return origins[0];
+    return origins;
   }
 
   get isDevelopment() {

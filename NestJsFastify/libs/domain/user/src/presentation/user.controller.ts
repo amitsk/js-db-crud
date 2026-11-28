@@ -1,100 +1,55 @@
 import {
+  Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
   Post,
   Put,
-  Delete,
-  Body,
-  Param,
   Query,
-} from "@nestjs/common"
-import { UserService } from "../application/user.service"
+} from "@nestjs/common";
+import { PaginationQueryDto } from "@nestjs-fastify-monolith/shared";
+import { UserService } from "../application/user.service";
 import {
   CreateUserDto,
   UpdateUserDto,
-  UserResponseDto,
-  UsersListResponseDto,
-} from "./user.dto"
-import { getPaginationOptions } from "../../../../core/src"
+  type UserResponseDto,
+  type UsersListResponseDto,
+} from "./user.dto";
 
 @Controller("api/users")
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
   @Get()
-  async findAll(@Query() query: any): Promise<UsersListResponseDto> {
-    const { limit, offset } = getPaginationOptions(query)
-    const users = await this.userService.findAll(limit, offset)
-
-    return {
-      data: users.map((user) => ({
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt,
-      })),
-      total: users.length, // In real app, you'd have a count query
-      limit,
-      offset,
-    }
+  async findAll(@Query() query: PaginationQueryDto): Promise<UsersListResponseDto> {
+    return await this.userService.findAll(query.limit, query.offset);
   }
 
   @Get(":id")
-  async findById(@Param("id") id: string): Promise<UserResponseDto | null> {
-    const user = await this.userService.findById(parseInt(id))
-    if (!user) return null
-
-    return {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    }
+  async findById(@Param("id", ParseIntPipe) id: number): Promise<UserResponseDto> {
+    return await this.userService.findById(id);
   }
 
   @Post()
+  @HttpCode(HttpStatus.CREATED)
   async create(@Body() createUserDto: CreateUserDto): Promise<UserResponseDto> {
-    const user = await this.userService.create({
-      email: createUserDto.email,
-      passwordHash: createUserDto.password,
-      name: createUserDto.name,
-      role: createUserDto.role,
-    } as any)
-    return {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    }
+    return await this.userService.create(createUserDto);
   }
 
   @Put(":id")
   async update(
-    @Param("id") id: string,
+    @Param("id", ParseIntPipe) id: number,
     @Body() updateUserDto: UpdateUserDto,
-  ): Promise<UserResponseDto | null> {
-    const user = await this.userService.update(parseInt(id), updateUserDto)
-    if (!user) return null
-
-    return {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    }
+  ): Promise<UserResponseDto> {
+    return await this.userService.update(id, updateUserDto);
   }
 
   @Delete(":id")
-  async delete(@Param("id") id: string): Promise<{ success: boolean }> {
-    const success = await this.userService.delete(parseInt(id))
-    return { success }
+  async delete(@Param("id", ParseIntPipe) id: number): Promise<{ message: string }> {
+    return await this.userService.delete(id);
   }
 }

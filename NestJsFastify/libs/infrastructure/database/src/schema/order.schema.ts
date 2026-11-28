@@ -1,14 +1,7 @@
-import {
-  pgTable,
-  serial,
-  integer,
-  numeric,
-  varchar,
-  timestamp,
-} from "drizzle-orm/pg-core"
-import { relations } from "drizzle-orm"
-import { users } from "./user.schema"
-import { orderItems } from "./orderItem.schema"
+import { pgTable, serial, integer, numeric, varchar, timestamp } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
+import { users } from "./user.schema";
+import { orderItems } from "./orderItem.schema";
 
 export const orders = pgTable("orders", {
   id: serial("id").primaryKey(),
@@ -19,7 +12,7 @@ export const orders = pgTable("orders", {
   status: varchar("status", { length: 50 }).notNull().default("pending"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-})
+});
 
 export const ordersRelations = relations(orders, ({ one, many }) => ({
   user: one(users, {
@@ -27,7 +20,7 @@ export const ordersRelations = relations(orders, ({ one, many }) => ({
     references: [users.id],
   }),
   orderItems: many(orderItems),
-}))
+}));
 
-export type Order = typeof orders.$inferSelect
-export type NewOrder = typeof orders.$inferInsert
+export type Order = typeof orders.$inferSelect;
+export type NewOrder = typeof orders.$inferInsert;

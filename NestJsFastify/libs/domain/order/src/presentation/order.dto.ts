@@ -1,34 +1,33 @@
-import { z } from "zod"
-import { createZodDto } from "nestjs-zod"
-import { idSchema } from "../../../../shared/src"
+import { createZodDto } from "nestjs-zod";
+import { z } from "zod";
+import { idSchema, orderStatusSchema, paginationSchema } from "@nestjs-fastify-monolith/shared";
+
+export const orderItemInputSchema = z.object({
+  productId: z.number().int().positive(),
+  quantity: z.number().int().positive(),
+});
 
 export const createOrderSchema = z.object({
-  userId: idSchema,
-  totalAmount: z.number().positive(),
-  status: z.string().default("pending"),
-})
+  userId: z.number().int().positive(),
+  items: z
+    .array(orderItemInputSchema)
+    .min(1, "Order must have at least one item")
+    .refine(
+      (items) => new Set(items.map((item) => item.productId)).size === items.length,
+      "Duplicate productId values are not allowed in order items",
+    ),
+  status: orderStatusSchema.default("pending"),
+});
 
-export const updateOrderSchema = createOrderSchema.partial()
+export const updateOrderSchema = z.object({
+  status: orderStatusSchema,
+});
 
-export const orderResponseSchema = z.object({
-  id: idSchema,
-  userId: idSchema,
-  totalAmount: z.number(),
-  status: z.string(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
-})
-
-export const ordersListResponseSchema = z.object({
-  data: z.array(orderResponseSchema),
-  total: z.number(),
-  limit: z.number(),
-  offset: z.number(),
-})
+export const listOrdersQuerySchema = paginationSchema.extend({
+  userId: idSchema.optional(),
+  status: orderStatusSchema.optional(),
+});
 
 export class CreateOrderDto extends createZodDto(createOrderSchema) {}
 export class UpdateOrderDto extends createZodDto(updateOrderSchema) {}
-export class OrderResponseDto extends createZodDto(orderResponseSchema) {}
-export class OrdersListResponseDto extends createZodDto(
-  ordersListResponseSchema,
-) {}
+export class ListOrdersQueryDto extends createZodDto(listOrdersQuerySchema) {}

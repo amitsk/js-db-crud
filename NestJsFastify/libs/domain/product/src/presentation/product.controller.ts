@@ -1,111 +1,55 @@
 import {
+  Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
   Post,
   Put,
-  Delete,
-  Body,
-  Param,
   Query,
-} from "@nestjs/common"
-import { ProductService } from "../application/product.service"
+} from "@nestjs/common";
+import { PaginationQueryDto } from "@nestjs-fastify-monolith/shared";
+import { ProductService } from "../application/product.service";
 import {
   CreateProductDto,
   UpdateProductDto,
-  ProductResponseDto,
-  ProductsListResponseDto,
-} from "./product.dto"
-import { getPaginationOptions } from "../../../../core/src"
+  type ProductResponseDto,
+  type ProductsListResponseDto,
+} from "./product.dto";
 
 @Controller("api/products")
 export class ProductController {
   constructor(private readonly productService: ProductService) {}
 
   @Get()
-  async findAll(@Query() query: any): Promise<ProductsListResponseDto> {
-    const { limit, offset } = getPaginationOptions(query)
-    const products = await this.productService.findAll(limit, offset)
-
-    return {
-      data: products.map((product) => ({
-        id: product.id,
-        name: product.name,
-        description: product.description,
-        price: product.price,
-        stock: product.stock,
-        createdAt: product.createdAt,
-        updatedAt: product.updatedAt,
-      })),
-      total: products.length,
-      limit,
-      offset,
-    }
+  async findAll(@Query() query: PaginationQueryDto): Promise<ProductsListResponseDto> {
+    return await this.productService.findAll(query.limit, query.offset);
   }
 
   @Get(":id")
-  async findById(@Param("id") id: string): Promise<ProductResponseDto | null> {
-    const product = await this.productService.findById(parseInt(id))
-    if (!product) return null
-
-    return {
-      id: product.id,
-      name: product.name,
-      description: product.description,
-      price: product.price,
-      stock: product.stock,
-      createdAt: product.createdAt,
-      updatedAt: product.updatedAt,
-    }
+  async findById(@Param("id", ParseIntPipe) id: number): Promise<ProductResponseDto> {
+    return await this.productService.findById(id);
   }
 
   @Post()
-  async create(
-    @Body() createProductDto: CreateProductDto,
-  ): Promise<ProductResponseDto> {
-    const product = await this.productService.create({
-      name: createProductDto.name,
-      price: createProductDto.price.toString(),
-      stock: createProductDto.stock,
-      description: createProductDto.description,
-    } as any)
-    return {
-      id: product.id,
-      name: product.name,
-      description: product.description,
-      price: product.price,
-      stock: product.stock,
-      createdAt: product.createdAt,
-      updatedAt: product.updatedAt,
-    }
+  @HttpCode(HttpStatus.CREATED)
+  async create(@Body() createProductDto: CreateProductDto): Promise<ProductResponseDto> {
+    return await this.productService.create(createProductDto);
   }
 
   @Put(":id")
   async update(
-    @Param("id") id: string,
+    @Param("id", ParseIntPipe) id: number,
     @Body() updateProductDto: UpdateProductDto,
-  ): Promise<ProductResponseDto | null> {
-    const updateData: any = { ...updateProductDto }
-    if (updateProductDto.price !== undefined) {
-      updateData.price = updateProductDto.price.toString()
-    }
-
-    const product = await this.productService.update(parseInt(id), updateData)
-    if (!product) return null
-
-    return {
-      id: product.id,
-      name: product.name,
-      description: product.description,
-      price: product.price,
-      stock: product.stock,
-      createdAt: product.createdAt,
-      updatedAt: product.updatedAt,
-    }
+  ): Promise<ProductResponseDto> {
+    return await this.productService.update(id, updateProductDto);
   }
 
   @Delete(":id")
-  async delete(@Param("id") id: string): Promise<{ success: boolean }> {
-    const success = await this.productService.delete(parseInt(id))
-    return { success }
+  async delete(@Param("id", ParseIntPipe) id: number): Promise<{ message: string }> {
+    return await this.productService.delete(id);
   }
 }

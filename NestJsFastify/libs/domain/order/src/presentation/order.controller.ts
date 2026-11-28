@@ -1,105 +1,54 @@
 import {
+  Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
   Post,
   Put,
-  Delete,
-  Body,
-  Param,
   Query,
-} from "@nestjs/common"
-import { OrderService } from "../application/order.service"
-import {
-  CreateOrderDto,
-  UpdateOrderDto,
-  OrderResponseDto,
-  OrdersListResponseDto,
-} from "./order.dto"
-import { getPaginationOptions } from "../../../../core/src"
+} from "@nestjs/common";
+import type { PaginatedResult } from "@nestjs-fastify-monolith/core";
+import { OrderService } from "../application/order.service";
+import type { OrderSummary, OrderWithDetails } from "../domain/order.entity";
+import { CreateOrderDto, ListOrdersQueryDto, UpdateOrderDto } from "./order.dto";
 
 @Controller("api/orders")
 export class OrderController {
   constructor(private readonly orderService: OrderService) {}
 
   @Get()
-  async findAll(@Query() query: any): Promise<OrdersListResponseDto> {
-    const { limit, offset } = getPaginationOptions(query)
-    const orders = await this.orderService.findAll(limit, offset)
-
-    return {
-      data: orders.map((order) => ({
-        id: order.id,
-        userId: order.userId,
-        totalAmount: order.totalAmount,
-        status: order.status,
-        createdAt: order.createdAt,
-        updatedAt: order.updatedAt,
-      })),
-      total: orders.length,
-      limit,
-      offset,
-    }
+  async findAll(@Query() query: ListOrdersQueryDto): Promise<PaginatedResult<OrderSummary>> {
+    return await this.orderService.findAll(query.limit, query.offset, {
+      userId: query.userId,
+      status: query.status,
+    });
   }
 
   @Get(":id")
-  async findById(@Param("id") id: string): Promise<OrderResponseDto | null> {
-    const order = await this.orderService.findById(parseInt(id))
-    if (!order) return null
-
-    return {
-      id: order.id,
-      userId: order.userId,
-      totalAmount: order.totalAmount,
-      status: order.status,
-      createdAt: order.createdAt,
-      updatedAt: order.updatedAt,
-    }
+  async findById(@Param("id", ParseIntPipe) id: number): Promise<OrderWithDetails> {
+    return await this.orderService.findById(id);
   }
 
   @Post()
-  async create(
-    @Body() createOrderDto: CreateOrderDto,
-  ): Promise<OrderResponseDto> {
-    const order = await this.orderService.create({
-      userId: createOrderDto.userId,
-      totalAmount: createOrderDto.totalAmount.toString(),
-    })
-    return {
-      id: order.id,
-      userId: order.userId,
-      totalAmount: order.totalAmount,
-      status: order.status,
-      createdAt: order.createdAt,
-      updatedAt: order.updatedAt,
-    }
+  @HttpCode(HttpStatus.CREATED)
+  async create(@Body() createOrderDto: CreateOrderDto): Promise<OrderWithDetails> {
+    return await this.orderService.create(createOrderDto);
   }
 
   @Put(":id")
   async update(
-    @Param("id") id: string,
+    @Param("id", ParseIntPipe) id: number,
     @Body() updateOrderDto: UpdateOrderDto,
-  ): Promise<OrderResponseDto | null> {
-    const updateData: any = { ...updateOrderDto }
-    if (updateOrderDto.totalAmount !== undefined) {
-      updateData.totalAmount = updateOrderDto.totalAmount.toString()
-    }
-
-    const order = await this.orderService.update(parseInt(id), updateData)
-    if (!order) return null
-
-    return {
-      id: order.id,
-      userId: order.userId,
-      totalAmount: order.totalAmount,
-      status: order.status,
-      createdAt: order.createdAt,
-      updatedAt: order.updatedAt,
-    }
+  ): Promise<OrderWithDetails> {
+    return await this.orderService.updateStatus(id, updateOrderDto.status);
   }
 
   @Delete(":id")
-  async delete(@Param("id") id: string): Promise<{ success: boolean }> {
-    const success = await this.orderService.delete(parseInt(id))
-    return { success }
+  async delete(@Param("id", ParseIntPipe) id: number): Promise<{ message: string }> {
+    return await this.orderService.delete(id);
   }
 }
